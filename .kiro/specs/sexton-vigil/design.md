@@ -65,6 +65,8 @@ Everything below was observed on Kiro Crew 0.13.1 (macOS, 27 Nov 2026) unless it
 | F17 | A Node backend gets `npm install --production` run by the gateway when its folder has a `package.json` and no `node_modules`. | No `package.json` near the backend. No backend dependencies. |
 | F18 | The backend's environment holds `KIROCREW_HOME` and `KIROCREW_APP_NAME`. | The Writer finds its data folder from them, not from a path in the repository. |
 | F19 | Install refuses a `script` or `command` job whose `timeout_secs` (the wake budget) is less than its `timeout` plus 5 seconds. Found while installing the app on 28 Nov 2026. | The rounds job has `timeout 1495` and `timeout_secs 1500`. The manifest check tests the rule. |
+| F20 | Starting the gateway added the 14 built-in apps to `agent.apps_trusted`, which held only `sexton-vigil` before. `agent.apps_trusted_local` kept only `sexton-vigil`. Seen on 28 Nov 2026. | The README says the trust list can grow when the gateway starts. The owner checks it in the dashboard. |
+| F21 | The gateway proxies `/apps/sexton-vigil/api/<route>` to the Writer for a signed-in dashboard session (its cookie). A bearer header with the dashboard token was refused with 403. Seen on 28 Nov 2026. | The page calls the Writer through that path. Agents never call it. |
 
 ## Components
 
@@ -207,4 +209,4 @@ The seven open questions of the first draft were settled by the owner. Each deci
 
 ## Findings that changed the design
 
-F1 to F19 in the table above. In particular: F6 (the nightly job cannot write the protected folders, so a Writer is needed), F7 and F8 (the wake is a session opened by the script, not a paused job), and F12 (unpinned packages must be resolved first).
+F1 to F21 in the table above. In particular: F6 (the nightly job cannot write the protected folders, so a Writer is needed), F7 and F8 (the wake is a session opened by the script, not a paused job), and F12 (unpinned packages must be resolved first).
