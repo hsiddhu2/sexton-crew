@@ -331,7 +331,7 @@ export async function promoteBatch(ctx, id) {
         item.same = true;
         continue;
       }
-      const age = ctx.now() - (await fsp.stat(target)).mtimeMs;
+      const age = Date.now() - (await fsp.stat(target)).mtimeMs;
       if (age < RETENTION_DAYS * DAY_MS) throw new RejectError("a stored file of this Round already exists with other content");
     }
     for (const item of loaded) {
@@ -452,9 +452,21 @@ function entryProblem(raw, byId, accepted) {
   if (typeof raw.reason !== "string" || raw.reason.length < 1 || raw.reason.length > 400) return "An entry reason was empty or longer than 400 characters.";
   if (typeof raw.signal !== "string" || typeof raw.sourceUrl !== "string" || typeof raw.fetchedAt !== "string" || !iso(raw.fetchedAt)) return "An entry had no signal, source or time.";
   const signals = Array.isArray(change.signals) ? change.signals : [];
-  const proven = signals.some((s) => s && s.name === raw.signal && s.source === raw.sourceUrl && s.fetchedAt === raw.fetchedAt);
-  if (!proven) return "An entry proof did not match the evidence.";
+  const proven = signals.some((s) => s && s.available === true && s.name === raw.signal && s.source === raw.sourceUrl && s.fetchedAt === raw.fetchedAt);
+  if (!proven) return "An entry proof did not match a readable signal of the evidence.";
   return null;
+}
+
+// A Brief that arrives after the Round's Brief was stored is moved aside and logged once.
+async function setAsideLateBrief(ctx, id) {
+  const { fsp, lay } = ctx;
+  const dir = path.join(lay.staging, id);
+  for (const name of await listDir(fsp, dir)) {
+    if (!/^brief-\d{4}-\d{2}-\d{2}\.json$/.test(name)) continue;
+    await fsp.mkdir(lay.rejected, { recursive: true });
+    await fsp.rename(path.join(dir, name), path.join(lay.rejected, `late-${id}-${ctx.now()}-${name}`));
+    await appendNightlog(fsp, lay, [writerLine(ctx.now(), "warn", `A Brief for round ${id} arrived after its Brief was stored. It was set aside.`, `writer-late:${id}`)]);
+  }
 }
 
 export async function intakeBriefs(ctx) {
@@ -463,7 +475,10 @@ export async function intakeBriefs(ctx) {
   for (const id of await listDir(fsp, lay.staging)) {
     if (!BATCH_ID.test(id) || id.startsWith("log-")) continue;
     const briefFile = path.join(lay.snapshots, `brief-${id}.json`);
-    if (await exists(fsp, briefFile)) continue;
+    if (await exists(fsp, briefFile)) {
+      await setAsideLateBrief(ctx, id);
+      continue;
+    }
     if (!(await exists(fsp, path.join(lay.snapshots, `${id}.promoted`)))) continue;
     const inputFile = path.join(lay.evidence, id, "judge-input.json");
     if (!(await exists(fsp, inputFile))) continue;
@@ -477,7 +492,8 @@ export async function intakeBriefs(ctx) {
       if (error && error.code === "ENOENT") continue;
       throw error;
     }
-    if (ctx.now() - stat.mtimeMs < (ctx.settleMs ?? SETTLE_MS)) continue;
+    // A file time is wall-clock time, so the settle check uses the wall clock and not ctx.now.
+    if (Math.max(0, Date.now() - stat.mtimeMs) < (ctx.settleMs ?? SETTLE_MS)) continue;
     let brief;
     let verdict = "accepted";
     let problem = null;
@@ -528,7 +544,8 @@ export async function judgeTimeouts(ctx) {
       continue;
     }
     const wokenAt = Date.parse(woke.wokenAt);
-    const failed = woke.failed === true;
+    // A marker without a readable time is treated as a wake that failed, so the round is never left waiting.
+    const failed = woke.failed === true || Number.isNaN(wokenAt);
     if (!failed && !(ctx.now() - wokenAt >= JUDGE_TIMEOUT_MS)) continue;
     const judgeInput = await readJson(fsp, inputFile);
     judgeInput.roundId = judgeInput.roundId || id;

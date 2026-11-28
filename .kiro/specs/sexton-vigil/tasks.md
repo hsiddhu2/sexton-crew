@@ -35,7 +35,7 @@ Every task names the requirements it implements and its tier. Property tests car
   - Acceptance on a real gateway: the session starts, the Judge reads the fixture evidence and writes a Brief to Staging. The code is committed. The box is ticked once this acceptance is recorded.
   - _Requirements: 8.1 to 8.8, 19.1_
 
-- [ ] 7. Brief intake and checks (Tier 1)
+- [x] 7. Brief intake and checks (Tier 1)
   - Writer: Brief schema validation, `changeId` and proof checks, 30-minute timeout, "not judged" entries.
   - Property test P12 (1000 runs).
   - _Requirements: 8.5, 8.7, 8.8, 9.1 to 9.3, 19.5_
