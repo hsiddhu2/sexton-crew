@@ -2,8 +2,9 @@
 
 Every task names the requirements it implements and its tier. Property tests carry the property number from design.md. A task marked done has a local commit. A task is done when its tests pass and its acceptance step, where it has one, is recorded.
 
-- [ ] 1. App skeleton and manifest (Tier 1)
+- [x] 1. App skeleton and manifest (Tier 1)
   - Create `app.json` (`name sexton-vigil`, `minKiroCrewVersion 0.13.0`, `permissions {cron, storage, api [/apps/sexton-vigil/api, /api/crons], events}`, `crons [sexton-vigil-rounds]`, `agents`, `skills`, `ui`, `backend`, `agentReadOnlyDirs`, `notifications.channels [morning-brief]`), `LICENSE`, `README` install and trust text, the `ui-src/` project with exact-pinned dependencies and `--legacy-peer-deps` noted.
+  - The manifest names each part in the task that adds it, so that every commit installs. `crons` arrive with task 5, `backend` with task 2, `agents` and `skills` with task 6, `events` with task 11, which adds the first listener, and `ui` and `contributes` with the page tasks.
   - Add a test that parses `app.json` and fails on: any `setup.onInstall`, any `package.json` at the app root or in `backend/`, a `mcpServers` key, an `agent` field on the Round job, a `network`, `spawn`, `jobs` or `sessionApproval` permission.
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.6, 5.1, 8.6_
 

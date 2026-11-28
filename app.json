@@ -1,0 +1,37 @@
+{
+  "name": "sexton-vigil",
+  "version": "0.1.0",
+  "displayName": "Sexton Vigil",
+  "description": "Each morning, tells you which npm dependency changed hands or behaviour overnight, proves why it matters, and keeps the safe fix waiting for your approval.",
+  "author": "Harpreet Singh Siddhu",
+  "minKiroCrewVersion": "0.13.0",
+  "defaultEnabled": false,
+  "permissions": {
+    "cron": true,
+    "storage": true,
+    "api": [
+      "/apps/sexton-vigil/api",
+      "/api/crons"
+    ]
+  },
+  "dependencies": {
+    "commands": [
+      "node",
+      "npx"
+    ]
+  },
+  "agentReadOnlyDirs": [
+    "evidence",
+    "snapshots",
+    "config"
+  ],
+  "notifications": {
+    "channels": [
+      {
+        "id": "morning-brief",
+        "name": "Morning brief",
+        "icon": "Bell"
+      }
+    ]
+  }
+}
