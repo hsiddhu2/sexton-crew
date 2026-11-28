@@ -125,6 +125,9 @@ class ManifestTest(unittest.TestCase):
         if ui:
             self.assertTrue(os.path.exists(os.path.join(ROOT, "ui", ui["entry"])))
 
+    def test_the_page_and_the_writer_routes_are_the_only_api_grants(self):
+        self.assertEqual(self.manifest["permissions"]["api"], ["/apps/sexton-vigil/api", "/apps/sexton-vigil/api/*", "/api/crons"])
+
     def test_notification_channel(self):
         self.assertEqual([c["id"] for c in self.manifest["notifications"]["channels"]], ["morning-brief"])
 

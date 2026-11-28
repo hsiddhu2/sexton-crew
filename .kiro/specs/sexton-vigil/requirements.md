@@ -49,7 +49,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 3. THE app SHALL declare no `setup.onInstall` and SHALL work if `setup.onInstall` never runs.
 4. WHEN the app is installed and not yet trusted, THE README SHALL say that Kiro Crew refuses to enable it until the owner trusts this app alone from the dashboard, and that until then none of its agents, jobs or MCP servers is registered.
 5. WHEN the app is enabled for the first time, THE page SHALL open in Demo mode.
-6. THE app SHALL request in `permissions` only: `cron: true`, the `api` prefixes its page calls, the `events` it listens to, and `storage: true`. It SHALL NOT request `network`, `spawn`, `jobs`, `sessionApproval` or `memberThreads`.
+6. THE app SHALL request in `permissions` only: `cron: true`, the `api` prefixes its page and its Writer call, the `events` it listens to, and `storage: true`. It SHALL NOT request `network`, `spawn`, `jobs`, `sessionApproval` or `memberThreads`.
 
 ### Requirement 2: Demo mode (Tier 1)
 

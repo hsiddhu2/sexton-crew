@@ -11,7 +11,8 @@
     "storage": true,
     "api": [
       "/apps/sexton-vigil/api",
-      "/apps/sexton-vigil/api/*"
+      "/apps/sexton-vigil/api/*",
+      "/api/crons"
     ]
   },
   "dependencies": {
