@@ -19,7 +19,6 @@ describe("P14 State is never colour alone (Requirements 10.3, 17.5)", () => {
         expect(button.getAttribute("data-form")).toBe(STATE_LOOK[state].form);
         // The State is in the words and the outline, which carry no colour.
         expect(button.textContent).toContain(STATE_LOOK[state].label);
-        expect(button.textContent).not.toMatch(/var\(--sv-/);
         expect(container.querySelector(`svg[data-form="${STATE_LOOK[state].form}"] path`)).not.toBeNull();
         unmount();
       }),

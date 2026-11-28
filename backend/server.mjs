@@ -881,7 +881,11 @@ export function verifyProxy(header, { method, target, body, secret, now }) {
   return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig));
 }
 
-export function checkRequest({ method, headers }, gatewayOrigin) {
+export function checkRequest({ method, headers }, gatewayOrigin, gatewaySigned = false) {
+  if (method !== "GET" && method !== "HEAD" && !/^application\/json\b/.test(String(headers["content-type"] || ""))) return "content-type";
+  // A request the gateway signed was already authenticated there. Its Origin is the browser's, which may name localhost
+  // while the gateway's own origin names 127.0.0.1, so it is not compared again. Design F24.
+  if (gatewaySigned) return null;
   const host = String(headers.host || "");
   if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host)) return "host";
   const origin = headers.origin;
@@ -890,7 +894,6 @@ export function checkRequest({ method, headers }, gatewayOrigin) {
       if (origin !== gatewayOrigin) return "origin";
     } else if (!/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(origin)) return "origin";
   }
-  if (method !== "GET" && method !== "HEAD" && !/^application\/json\b/.test(String(headers["content-type"] || ""))) return "content-type";
   return null;
 }
 
@@ -903,7 +906,7 @@ export async function handle(ctx, req) {
     const signed = verifyProxy(req.headers["x-kirocrew-proxy"], { method, target: req.url, body: req.rawBody ?? Buffer.from(req.body || ""), secret: ctx.proxySecret, now: ctx.wallNow ? ctx.wallNow() : Date.now() });
     if (!signed) return reply(403, { error: "Refused: the request was not signed by the gateway." });
   }
-  const refusal = checkRequest(req, ctx.gatewayOrigin);
+  const refusal = checkRequest(req, ctx.gatewayOrigin, !!ctx.proxySecret);
   if (refusal) return reply(403, { error: `Refused: ${refusal}.` });
   try {
     if (method === "GET" && route === "/state") return reply(200, await stateDocument(ctx));

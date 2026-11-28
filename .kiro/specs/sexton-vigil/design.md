@@ -66,9 +66,10 @@ Everything below was observed on Kiro Crew 0.13.1 (macOS, 27 Nov 2026) unless it
 | F18 | The backend's environment holds `KIROCREW_HOME` and `KIROCREW_APP_NAME`. | The Writer finds its data folder from them, not from a path in the repository. |
 | F19 | Install refuses a `script` or `command` job whose `timeout_secs` (the wake budget) is less than its `timeout` plus 5 seconds. Found while installing the app on 28 Nov 2026. | The rounds job has `timeout 1495` and `timeout_secs 1500`. The manifest check tests the rule. |
 | F20 | Starting the gateway added the 14 built-in apps to `agent.apps_trusted`, which held only `sexton-vigil` before. `agent.apps_trusted_local` kept only `sexton-vigil`. Seen on 28 Nov 2026. | The README says the trust list can grow when the gateway starts. The owner checks it in the dashboard. |
+| F21 | The gateway proxies `/apps/sexton-vigil/api/<route>` to the Writer for a signed-in dashboard session (its cookie). A bearer header with the dashboard token was refused with 403. Seen on 28 Nov 2026. | The page calls the Writer through that path. Agents never call it. |
 | F22 | The gateway signs every request it forwards to an app backend with `X-KiroCrew-Proxy` (HMAC with the per-app secret in `KIROCREW_PROXY_SECRET`) and adds a v2 header with a nonce. At spawn it also sets `KIROCREW_GATEWAY_ORIGIN` and `KIROCREW_GATEWAY_ORIGIN_PROOF`, the HMAC of that origin with the same secret. Read from the gateway's own source on 28 Nov 2026. | The Writer refuses an unsigned request and trusts the origin only with a valid proof. It checks the v1 header, so a captured request could be sent again within 60 seconds by a local process. `GET /health` says whether signatures are checked. This settles the open item of task 2. |
 | F23 | An app backend trades its secret for an app token at `POST /api/apps/<name>/token` (header `X-App-Secret`). With that token as `?token=` it can push a note on its own declared channel and start its own app's jobs with `POST /api/crons/<id>/run`. Read from the gateway's own source on 28 Nov 2026. | The run button and the alarm note go through the Writer. The page needs no `/api/crons` permission. |
-| F21 | The gateway proxies `/apps/sexton-vigil/api/<route>` to the Writer for a signed-in dashboard session (its cookie). A bearer header with the dashboard token was refused with 403. Seen on 28 Nov 2026. | The page calls the Writer through that path. Agents never call it. |
+| F24 | The gateway forwards the browser's `Origin` header (`http://localhost:5476`), while `KIROCREW_GATEWAY_ORIGIN` names `http://127.0.0.1:5476`. The Writer's origin check therefore refused every write from the page. Found while exercising the page on 28 Nov 2026. | A request with a valid gateway signature is not compared by `Origin` again. Without a signature the loopback and origin checks stay. |
 
 ## Components
 
@@ -223,4 +224,4 @@ The seven open questions of the first draft were settled by the owner. Each deci
 
 ## Findings that changed the design
 
-F1 to F23 in the table above. In particular: F6 (the nightly job cannot write the protected folders, so a Writer is needed), F7 and F8 (the wake is a session opened by the script, not a paused job), and F12 (unpinned packages must be resolved first).
+F1 to F24 in the table above. In particular: F6 (the nightly job cannot write the protected folders, so a Writer is needed), F7 and F8 (the wake is a session opened by the script, not a paused job), and F12 (unpinned packages must be resolved first).

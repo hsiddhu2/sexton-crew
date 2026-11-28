@@ -74,6 +74,14 @@ test("with a proxy secret the Writer answers only signed requests, health except
   assert.equal(put.status, 200);
   const forged = await handle(ctx, { method: "PUT", url: "/api/config", headers: { ...headers, "content-type": "application/json", "x-kirocrew-proxy": sign("PUT", "/api/config", body) }, body: JSON.stringify({ hour: 1 }), rawBody: Buffer.from(JSON.stringify({ hour: 1 })) });
   assert.equal(forged.status, 403);
+  // Seen on Kiro Crew 0.13.1: the gateway forwards the browser's Origin, which names localhost, while its own origin names 127.0.0.1.
+  const browserCtx = ctxFor(tmpData(), { proxySecret: SECRET, wallNow: () => NOW, gatewayOrigin: "http://127.0.0.1:5476" });
+  const fromPage = await handle(browserCtx, { method: "PUT", url: "/api/config", headers: { ...headers, origin: "http://localhost:5476", "content-type": "application/json", "x-kirocrew-proxy": sign("PUT", "/api/config", body) }, body, rawBody: Buffer.from(body) });
+  assert.equal(fromPage.status, 200);
+  const unsignedFromPage = await handle(browserCtx, { method: "PUT", url: "/api/config", headers: { ...headers, origin: "http://localhost:5476", "content-type": "application/json" }, body, rawBody: Buffer.from(body) });
+  assert.equal(unsignedFromPage.status, 403);
+  const plain = await handle(browserCtx, { method: "PUT", url: "/api/config", headers: { ...headers, "content-type": "text/plain", "x-kirocrew-proxy": sign("PUT", "/api/config", body) }, body, rawBody: Buffer.from(body) });
+  assert.equal(plain.status, 403);
 });
 
 test("the run button writes the marker and starts the rounds job by name", async () => {
