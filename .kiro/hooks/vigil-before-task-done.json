@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run tests and manifest check before a task is marked done",
+      "trigger": "PreToolUse",
+      "description": "Blocks a spec task from being marked completed while the manifest check or any test fails.",
+      "matcher": "taskStatus",
+      "action": {
+        "type": "command",
+        "command": "python3 .kiro/hooks/scripts/pre-done.py"
+      },
+      "timeout": 600
+    }
+  ]
+}
