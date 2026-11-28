@@ -238,6 +238,11 @@ def run_round(env, config, decision, repos, cap_lines, history):
         return {"ran": True, "roundId": round_id, "status": status, "material": 0, "woke": False}
 
     changes, notes = diff.compare(snapshot, history)
+    baselines = {t["id"]: diff.baseline_for(history, t["id"], round_id) for t in targets}
+    first_look_parts = [brief_template.first_look_part(t) for t in targets if baselines[t["id"]] is None]
+    # Only a Target that was read tonight and compared can be named as "nothing that matters changed".
+    compared_labels = [t["label"] for t in targets if baselines[t["id"]] is not None and t["status"] == "ok"]
+    baseline_nights = sorted(b[0]["night"] for b in baselines.values() if b is not None)
     waivers = cfg.load_waivers(paths.waivers_file)
     gated = gate.gate(changes, waivers, ended)
     for note in notes:
@@ -247,7 +252,7 @@ def run_round(env, config, decision, repos, cap_lines, history):
         "targets": len(targets),
         "packages": sum(len(t["packages"]) for t in targets),
         "unavailable": sum(1 for t in targets if t["status"] != "ok"),
-        "firstLook": sum(1 for n in notes if "first look" in n),
+        "firstLook": len(first_look_parts),
         "changes": len(changes),
         "material": len(gated["material"]),
         "keptQuiet": len(gated["keptQuiet"]),
@@ -287,9 +292,12 @@ def run_round(env, config, decision, repos, cap_lines, history):
             "keptQuiet": gated["keptQuiet"],
             "leftOut": gated["leftOut"],
             "evidence": {"folder": "evidence/" + round_id, "files": sorted(scan_files)},
+            "firstLook": first_look_parts,
         }
+    elif first_look_parts:
+        files["brief.json"] = brief_template.first_look_brief(night, round_id, info, counts, first_look_parts, compared_labels, gated["keptQuiet"], gated["leftOut"])
     else:
-        files["brief.json"] = brief_template.quiet_brief(night, round_id, info, counts, gated["keptQuiet"], gated["leftOut"])
+        files["brief.json"] = brief_template.quiet_brief(night, round_id, info, counts, baseline_nights[-1] if baseline_nights else None, gated["keptQuiet"], gated["leftOut"])
     files["nightlog.json"] = log
     stage.write_batch(paths.staging, round_id, files, iso(ended))
     ok = stage.wait_promoted(paths.snapshots, round_id, WRITER_WAIT_SECONDS, env.clock, env.sleep)

@@ -2,6 +2,7 @@
   "schema": 1,
   "night": "2026-11-27",
   "roundId": "2026-11-27-1",
+  "kind": "judged",
   "writtenBy": "judge",
   "demo": true,
   "finishedAt": "2026-11-27T06:03:12Z",
@@ -93,5 +94,6 @@
     }
   ],
   "leftOut": 0,
-  "notes": []
+  "notes": [],
+  "firstLook": []
 }

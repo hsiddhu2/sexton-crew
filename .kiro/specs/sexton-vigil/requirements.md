@@ -117,7 +117,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 1. THE job SHALL compare each Snapshot with the latest earlier complete Snapshot of the same Target and SHALL compute Changes per package: new package, removed package, version changed, state changed, an advisory added, a signal that became true (maintainer change, provenance regression, new install script, publisher change, new dependency with an install script).
 2. THE comparison SHALL be a pure function of two Snapshots and SHALL give the same result for the same two Snapshots.
 3. WHEN the two Snapshots are equal, THE comparison SHALL produce no Change.
-4. WHEN there is no earlier Snapshot of a Target, THE job SHALL store the first Snapshot as the baseline, SHALL say "first look, nothing to compare" in the Night log and SHALL raise no Change.
+4. WHEN there is no earlier Snapshot of a Target, THE job SHALL store the first Snapshot as the baseline, SHALL say "first look, nothing to compare" in the Night log and SHALL raise no Change. That Target is a first-look Target for the Brief of that Round (Requirement 9.6).
 5. WHEN the earlier Snapshot of a Target has status "partial" or the Target was "unavailable", THE comparison SHALL use the latest earlier complete Snapshot and SHALL say so in the Night log.
 6. THE job SHALL keep Snapshots for 90 days and SHALL delete older ones. It SHALL never delete the latest complete Snapshot of a Target.
 7. Every value in a Snapshot taken from Sexton SHALL keep its source URL and fetch time as Sexton wrote them.
@@ -138,7 +138,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 2. A Change SHALL NOT be a Material change when it is only a version change of a Repository target package with no signal change, no state change and no new advisory.
 3. THE gate SHALL be a pure function of the Changes and the Waivers and SHALL not call a model.
 4. WHEN a Material change has an active Waiver (Requirement 16), THE gate SHALL withhold it from the Judge and SHALL list it under "kept quiet" with the Waiver's reason and expiry.
-5. WHEN there is no Material change, THE job SHALL NOT wake the Judge and SHALL write the Brief "Quiet night" itself, from a fixed template, with the Round's counts.
+5. WHEN there is no Material change, THE job SHALL NOT wake the Judge and SHALL write the Brief itself, from a fixed template, with the Round's counts. The Brief SHALL be a "First look" Brief when at least one Target was a first-look Target (Requirement 9.6), and a "Quiet night" Brief otherwise (Requirement 9.7).
 6. THE gate SHALL cap the Material changes sent to the Judge at 25 per Round, ordered by Sexton's triage order, and SHALL say in the Brief how many were left out.
 
 ### Requirement 8: The Judge (Tier 1)
@@ -167,6 +167,8 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 3. THE Brief SHALL be at most 400 words of text written by the Judge, plus the structured entries.
 4. THE page SHALL show the latest Brief at the top and the earlier ones in a list of at least the last 14 Nights.
 5. WHEN a Brief contains at least one alarm, THE app SHALL raise one notification on its channel `morning-brief` with default priority and SHALL NOT raise more than one per Round.
+6. WHEN a Round has a first-look Target, THE Brief of that Round SHALL hold a "First look" part for each such Target. It SHALL list every package that Sexton already scores Possessed, Dead or Haunted, with Sexton's reason and the source and fetch time of the signals behind that State. It SHALL say that changes are reported from the next night. A first-look Target that could not be read SHALL be listed as "could not be read", never as clear. The First look part is written by the job from a fixed template and needs no model call. WHEN the Judge is also woken in that Round, THE Writer SHALL keep the First look part beside the Judge's entries.
+7. THE Brief SHALL use the "Quiet night" wording only when every Target was compared with an earlier Snapshot and no Material change was found. That wording SHALL claim no more than that nothing that matters changed since the earlier Snapshot. It SHALL NOT say or imply that no package is Possessed, Dead or Haunted.
 
 ### Requirement 10: The page (Tier 1)
 

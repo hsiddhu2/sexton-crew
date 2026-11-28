@@ -240,8 +240,32 @@ function validateContent(name, value, id) {
   }
 }
 
+export const BRIEF_KINDS = ["first-look", "quiet"];
+const LISTED_STATES = ["Possessed", "Dead", "Haunted"];
+
+// A First look part, as the job writes it. Anything else is refused. Requirement 9.6.
+export function firstLookProblem(parts) {
+  if (!Array.isArray(parts) || parts.length > 20) return "firstLook is not a list of at most 20 parts";
+  for (const part of parts) {
+    if (!part || typeof part !== "object" || typeof part.target !== "string" || typeof part.label !== "string") return "a firstLook part has no target";
+    if (part.status !== "ok" && part.status !== "unavailable") return "a firstLook part has an unknown status";
+    if (!Array.isArray(part.packages) || part.packages.length > 100) return "a firstLook part has no short package list";
+    if (part.status === "unavailable" && part.packages.length) return "an unreadable target cannot list packages";
+    for (const p of part.packages) {
+      if (!p || typeof p.name !== "string" || !LISTED_STATES.includes(p.state) || !Array.isArray(p.proof)) return "a firstLook package is not Possessed, Dead or Haunted with proof";
+      for (const c of p.proof) if (!c || typeof c.source !== "string" || typeof c.fetchedAt !== "string" || typeof c.signal !== "string") return "a firstLook proof has no source and time";
+    }
+  }
+  return null;
+}
+
 export function templateBriefProblem(value, night) {
   if (!value || typeof value !== "object") throw new RejectError("brief is not an object");
+  if (!BRIEF_KINDS.includes(value.kind)) throw new RejectError("a template brief is neither first-look nor quiet");
+  const partProblem = firstLookProblem(value.firstLook ?? []);
+  if (partProblem) throw new RejectError(partProblem);
+  if (value.kind === "first-look" && (!Array.isArray(value.firstLook) || value.firstLook.length === 0)) throw new RejectError("a first-look brief has no first-look part");
+  if (value.kind === "quiet" && Array.isArray(value.firstLook) && value.firstLook.length) throw new RejectError("a quiet brief cannot hold a first-look part");
   if (value.writtenBy !== "template") throw new RejectError("a staged brief must be a template brief");
   if (!Array.isArray(value.entries) || value.entries.length !== 0) throw new RejectError("a template brief has no entries");
   if (typeof value.summary !== "string" || value.summary.length > 4000) throw new RejectError("template summary is missing or too long");
@@ -260,12 +284,14 @@ function normalizeTemplateBrief(value, id) {
     schema: 1,
     night: value.night,
     roundId: id,
+    kind: value.kind,
     writtenBy: "template",
     finishedAt: typeof value.finishedAt === "string" ? value.finishedAt.slice(0, 40) : null,
     roundStatus: typeof value.roundStatus === "string" ? value.roundStatus.slice(0, 40) : null,
     counts: value.counts && typeof value.counts === "object" ? value.counts : {},
     entries: [],
     summary: value.summary,
+    firstLook: Array.isArray(value.firstLook) ? value.firstLook : [],
     keptQuiet: Array.isArray(value.keptQuiet) ? value.keptQuiet.slice(0, 100) : [],
     leftOut: Number.isInteger(value.leftOut) ? value.leftOut : 0,
     notes: [],
@@ -398,6 +424,13 @@ function iso(value) {
 
 // Build the stored Brief from the changes the gate sent and what the Judge wrote.
 // Entries that do not check out are shown "not judged". The verdict and the proof always come from a valid Judge entry.
+function firstLookOf(judgeInput, notes) {
+  if (judgeInput.firstLook === undefined) return [];
+  if (firstLookProblem(judgeInput.firstLook) === null) return judgeInput.firstLook;
+  notes.push("The First look part of this Round could not be read, so it is left out.");
+  return [];
+}
+
 export function buildBrief({ judgeInput, candidate, now, writtenBy, reason }) {
   const changes = judgeInput.changes;
   const byId = new Map(changes.map((change) => [change.id, change]));
@@ -430,12 +463,14 @@ export function buildBrief({ judgeInput, candidate, now, writtenBy, reason }) {
     schema: 1,
     night: judgeInput.night,
     roundId: judgeInput.roundId,
+    kind: "judged",
     writtenBy,
     finishedAt: (judgeInput.round && judgeInput.round.endedAt) || null,
     roundStatus: (judgeInput.round && judgeInput.round.status) || null,
     counts: judgeInput.counts || {},
     entries,
     summary,
+    firstLook: firstLookOf(judgeInput, notes),
     keptQuiet: Array.isArray(judgeInput.keptQuiet) ? judgeInput.keptQuiet : [],
     leftOut: Number.isInteger(judgeInput.leftOut) ? judgeInput.leftOut : 0,
     notes,

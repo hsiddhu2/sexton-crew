@@ -1,26 +1,97 @@
-"""The "Quiet night" Brief, from a fixed template. Pure. Requirement 7.5."""
+"""Briefs the job writes itself, with no model: "First look" and "Quiet night". Pure. Requirements 7.5, 9.6 and 9.7."""
+from . import snapshot as snap
+
+LISTED_STATES = ("Possessed", "Dead", "Haunted")
+QUIET_LINE = "The graves are as you left them."
+MAX_PARTS = 20
+MAX_PACKAGES = 100
+
+# The signals behind each State, in the order they are cited. Only available signals are cited.
+# Signals a State is decided from. When one could not be read, the State says less than it seems to.
+STATE_SIGNALS = ("lastPublish", "deprecated", "advisories", "maintainerChange", "provenanceRegression", "newInstallScript", "publisherChange", "newDependency")
+
+POSSESSION_SIGNALS = {
+    "maintainer-change": "maintainerChange",
+    "provenance-regression": "provenanceRegression",
+    "new-install-script": "newInstallScript",
+    "new-dependency-risk": "newDependency",
+    "publisher-token": "publisherChange",
+}
 
 
-def quiet_brief(night, round_id, round_info, counts, kept_quiet=None, left_out=0):
-    """A Brief with no entries and no Verdict. The Judge is not involved."""
-    packages = counts.get("packages", 0)
-    targets = counts.get("targets", 0)
-    unread = counts.get("unavailable", 0)
-    signals = counts.get("unreadSignals", 0)
-    first_look = counts.get("firstLook", 0)
-    kept = len(kept_quiet or [])
-    if signals and not unread:
-        text = "Quiet night, but not a clean one. %d signal(s) that could be read last time could not be read tonight, so they say nothing either way. %d package(s) in %d target(s) showed no other change that matters." % (signals, packages, targets)
-    elif unread:
-        text = "Quiet night in what could be read. %d package(s) in %d target(s) showed no change that matters. %d target(s) could not be read." % (packages, targets - unread, unread)
-    else:
-        text = "Quiet night. %d package(s) in %d target(s) showed no change that matters. Nothing rose from the dead. Go and have your coffee." % (packages, targets)
-    if first_look:
-        text += " %d target(s) were seen for the first time, so there was nothing to compare." % first_look
-    if kept:
-        text += " %d change(s) are kept quiet by a waiver." % kept
+def _cite(package, name):
+    signal = (package.get("signals") or {}).get(name)
+    if isinstance(signal, dict) and signal.get("available") is True and signal.get("source") and signal.get("fetchedAt"):
+        return {"signal": name, "source": str(signal["source"])[:500], "fetchedAt": str(signal["fetchedAt"])[:40]}
+    return None
+
+
+def state_proof(package):
+    """The available signals behind the package's State, with their source and time."""
+    state = package.get("state")
+    names = []
+    if state == "Possessed":
+        flags = snap.signal_flags(package)
+        names = [signal for flag, signal in POSSESSION_SIGNALS.items() if flags.get(flag)]
+    elif state == "Dead":
+        deprecated = (package.get("signals") or {}).get("deprecated") or {}
+        names = ["deprecated"] if deprecated.get("available") is True and deprecated.get("value") is True else ["lastPublish", "advisories"]
+    elif state == "Haunted":
+        names = ["advisories"]
+    return [c for c in (_cite(package, n) for n in names) if c]
+
+
+def _triage(package):
+    advisories = snap.advisories_of(package) or []
+    top = max([snap.SEVERITY_RANK[a["severity"]] for a in advisories], default=0)
+    return (snap.STATE_RANK.get(package.get("state"), 4), -top, -snap.reach_of(package), package.get("name", ""))
+
+
+def unread_signals(package):
+    """Names of the State signals that Sexton could not read for this package."""
+    signals = package.get("signals") or {}
+    return [n for n in STATE_SIGNALS if isinstance(signals.get(n), dict) and signals[n].get("available") is not True]
+
+
+def first_look_part(target):
+    """What a Target already holds on its first night: every Possessed, Dead and Haunted package."""
+    part = {"target": target["id"], "label": target.get("label", target["id"]), "kind": target.get("kind"), "status": target.get("status")}
+    if target.get("status") != "ok":
+        part.update(reason=str(target.get("reason", "the scan failed"))[:200], counts={s: 0 for s in LISTED_STATES}, packages=[], scanned=0)
+        return part
+    listed = sorted((p for p in target.get("packages", []) if p.get("state") in LISTED_STATES), key=_triage)
+    part["counts"] = {s: sum(1 for p in listed if p["state"] == s) for s in LISTED_STATES}
+    part["scanned"] = len(target.get("packages", []))
+    unread = [p for p in target.get("packages", []) if unread_signals(p)]
+    part["unreadPackages"] = len(unread)
+    part["unreadSignals"] = sum(len(unread_signals(p)) for p in unread)
+    part["packages"] = [
+        {"name": p["name"], "version": p["version"], "versionSource": p.get("versionSource"), "state": p["state"], "reason": str(p.get("reason", ""))[:300], "proof": state_proof(p)}
+        for p in listed[:MAX_PACKAGES]
+    ]
+    if len(listed) > MAX_PACKAGES:
+        part["leftOut"] = len(listed) - MAX_PACKAGES
+    return part
+
+
+def _part_text(part):
+    if part["status"] != "ok":
+        return "%s could not be read on its first night (%s), so nothing is known about it yet." % (part["label"], part["reason"])
+    counts = part["counts"]
+    found = [("%d %s" % (counts[s], s)) for s in LISTED_STATES if counts[s]]
+    unread = part.get("unreadPackages", 0)
+    unread_text = " %d package(s) had signal(s) that could not be read, so their State says less than it seems." % unread if unread else ""
+    if not found and unread:
+        return "%s: %d package(s) scanned. None was scored Possessed, Dead or Haunted from what could be read.%s" % (part["label"], part["scanned"], unread_text)
+    if not found:
+        return "%s: %d package(s) scanned, none Possessed, Dead or Haunted on this first look." % (part["label"], part["scanned"])
+    return "%s: %d package(s) scanned, already %s.%s" % (part["label"], part["scanned"], ", ".join(found), unread_text)
+
+
+def _base(night, round_id, round_info, counts, kind, summary, kept_quiet, left_out):
     return {
         "schema": 1,
+        "kind": kind,
         "night": night,
         "roundId": round_id,
         "writtenBy": "template",
@@ -28,8 +99,45 @@ def quiet_brief(night, round_id, round_info, counts, kept_quiet=None, left_out=0
         "roundStatus": round_info.get("status"),
         "counts": dict(counts),
         "entries": [],
-        "summary": text,
+        "summary": summary,
+        "firstLook": [],
         "keptQuiet": list(kept_quiet or []),
         "leftOut": left_out,
         "notes": [],
     }
+
+
+def first_look_brief(night, round_id, round_info, counts, parts, compared_labels=(), kept_quiet=None, left_out=0):
+    """The Brief of a Round in which at least one Target had no earlier Snapshot. It is never an all-clear."""
+    lines = ["First look. This is the first round for %d target(s), so there is nothing to compare yet. Changes are reported from the next night." % len(parts)]
+    lines.extend(_part_text(p) for p in parts[:MAX_PARTS])
+    if compared_labels:
+        lines.append("Compared with the last round, nothing that matters changed in %s." % ", ".join(compared_labels))
+    if kept_quiet:
+        lines.append("%d change(s) are kept quiet by a waiver." % len(kept_quiet))
+    brief = _base(night, round_id, round_info, counts, "first-look", " ".join(lines), kept_quiet, left_out)
+    brief["firstLook"] = list(parts[:MAX_PARTS])
+    return brief
+
+
+def quiet_brief(night, round_id, round_info, counts, baseline_night=None, kept_quiet=None, left_out=0):
+    """The Brief of a Round in which every Target was compared and nothing was material.
+
+    It says only that nothing that matters changed. It never says a package is healthy.
+    """
+    packages = counts.get("packages", 0)
+    targets = counts.get("targets", 0)
+    unread = counts.get("unavailable", 0)
+    signals = counts.get("unreadSignals", 0)
+    since = " since the round of %s" % baseline_night if baseline_night else " since the last round"
+    if unread:
+        text = "Quiet night in what could be read. Nothing that matters changed%s in %d package(s). %d target(s) could not be read, so they say nothing either way." % (since, packages, unread)
+        if signals:
+            text += " %d signal(s) that could be read last time could not be read tonight." % signals
+    elif signals:
+        text = "Quiet night, but not a clean one. Nothing that matters changed%s in %d package(s) in %d target(s). %d signal(s) that could be read last time could not be read tonight, so they say nothing either way." % (since, packages, targets, signals)
+    else:
+        text = "Quiet night. Nothing that matters changed%s in %d package(s) in %d target(s). %s" % (since, packages, targets, QUIET_LINE)
+    if kept_quiet:
+        text += " %d change(s) are kept quiet by a waiver." % len(kept_quiet)
+    return _base(night, round_id, round_info, counts, "quiet", text, kept_quiet, left_out)

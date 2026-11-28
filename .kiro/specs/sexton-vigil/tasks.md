@@ -45,6 +45,11 @@ Every task names the requirements it implements and its tier. Property tests car
   - Demo mode in the Round script and the Writer. Property test P6 for both. The page part of Demo mode, and the P6 check of the built bundle, belong to tasks 9 and 10, which build the page.
   - _Requirements: 2.1 to 2.6, 12.1_
 
+- [x] 8a. First look Brief (Tier 1)
+  - `brief_template.py` writes a First look Brief when a Target had no earlier Snapshot, and the Quiet night Brief only when every Target was compared. `rounds.py` passes the first-look Targets. The Writer keeps `kind` and `firstLook`, checks their shape, and copies `firstLook` from `judge-input.json` into a judged Brief. The seeded Demo Brief carries `kind`.
+  - Property test P16.
+  - _Requirements: 6.4, 7.5, 9.6, 9.7_
+
 - [ ] 9. The page, part one: layout, Brief, changes, Night log, config (Tier 1)
   - `ui-src/` with palette variables, sections in the order of R10.2, the grave component with form, label and icon, drawer for a package, empty and failure cards with their next-step buttons, config form, reduced-motion handling, 360 px and 960 px layouts, text rendering of Outside text.
   - Tests: Testing Library, axe-core, fast-check P14. Build with Vite to `ui/dist/index.mjs` and commit it. A test fails if the committed bundle is older than `ui-src/`.
