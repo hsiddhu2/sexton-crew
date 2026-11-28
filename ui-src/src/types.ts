@@ -1,0 +1,196 @@
+// Shapes the Writer sends to the page. Only the fields the page reads are named.
+export type State = "Possessed" | "Dead" | "Haunted" | "Restless" | "Alive";
+export type Verdict = "alarm" | "watch" | "ignore" | "not-judged";
+export type VersionSource = "declared" | "lock" | "cache" | "registry-today";
+
+export interface Signal {
+  readonly value?: unknown;
+  readonly source?: string;
+  readonly fetchedAt?: string;
+  readonly available?: boolean;
+  readonly reason?: string;
+}
+
+export interface UsedBy {
+  readonly server: string;
+  readonly source: string;
+  readonly app?: string;
+}
+
+export interface Package {
+  readonly name: string;
+  readonly version: string;
+  readonly versionSource: VersionSource;
+  readonly state: State;
+  readonly reason: string;
+  readonly signals: Readonly<Record<string, Signal>>;
+  readonly usedBy?: readonly UsedBy[];
+}
+
+export interface NotNpm {
+  readonly server: string;
+  readonly launcher: string;
+  readonly source: string;
+  readonly app?: string;
+  readonly label: string;
+}
+
+export interface Target {
+  readonly id: string;
+  readonly kind: "repository" | "workspace";
+  readonly label: string;
+  readonly status: "ok" | "unavailable";
+  readonly reason?: string;
+  readonly packages: readonly Package[];
+  readonly notNpm?: readonly NotNpm[];
+  readonly unresolved?: readonly { readonly name: string; readonly reason: string }[];
+}
+
+export interface ChangeSignal {
+  readonly name: string;
+  readonly source: string;
+  readonly fetchedAt: string;
+  readonly available: boolean;
+  readonly reason?: string;
+}
+
+export interface Change {
+  readonly id: string;
+  readonly target: string;
+  readonly targetKind?: string;
+  readonly package: string;
+  readonly kind: string;
+  readonly from: string | null;
+  readonly to: string | null;
+  readonly state?: State;
+  readonly severity?: string | null;
+  readonly signals: readonly ChangeSignal[];
+}
+
+export interface KeptQuiet {
+  readonly change: Change;
+  readonly waiver: { readonly id?: string; readonly reason: string; readonly expiresAt: string };
+}
+
+export interface ChangesDoc {
+  readonly changes: readonly Change[];
+  readonly material?: readonly string[];
+  readonly keptQuiet?: readonly KeptQuiet[];
+}
+
+export interface BriefEntry {
+  readonly changeId: string;
+  readonly target: string;
+  readonly package: string;
+  readonly kind: string;
+  readonly from?: string | null;
+  readonly to?: string | null;
+  readonly verdict: Verdict;
+  readonly reason: string;
+  readonly signal: string | null;
+  readonly sourceUrl: string | null;
+  readonly fetchedAt: string | null;
+}
+
+export interface FirstLookPackage {
+  readonly name: string;
+  readonly version: string;
+  readonly versionSource?: VersionSource;
+  readonly state: State;
+  readonly reason: string;
+  readonly proof: readonly { readonly signal: string; readonly source: string; readonly fetchedAt: string }[];
+}
+
+export interface FirstLookPart {
+  readonly target: string;
+  readonly label: string;
+  readonly kind?: string;
+  readonly status: "ok" | "unavailable";
+  readonly reason?: string;
+  readonly scanned?: number;
+  readonly unreadPackages?: number;
+  readonly counts?: Readonly<Record<string, number>>;
+  readonly packages: readonly FirstLookPackage[];
+}
+
+export interface Brief {
+  readonly night: string;
+  readonly roundId?: string;
+  readonly kind?: "first-look" | "quiet" | "judged";
+  readonly writtenBy: "judge" | "writer" | "template";
+  readonly finishedAt?: string | null;
+  readonly roundStatus?: string | null;
+  readonly entries: readonly BriefEntry[];
+  readonly summary: string;
+  readonly firstLook?: readonly FirstLookPart[];
+  readonly keptQuiet?: readonly KeptQuiet[];
+  readonly leftOut?: number;
+  readonly notes?: readonly string[];
+}
+
+export interface NightLogEntry {
+  readonly at: string;
+  readonly level: "info" | "warn" | "error";
+  readonly text: string;
+  readonly roundId?: string | null;
+}
+
+export interface HistoryRound {
+  readonly id: string;
+  readonly night: string;
+  readonly trigger?: string;
+  readonly status?: string;
+  readonly endedAt?: string;
+  readonly lateMinutes?: number;
+  readonly brief: { readonly kind: string; readonly verdicts: Readonly<Record<string, number>> } | null;
+}
+
+export interface Config {
+  readonly demoMode: boolean;
+  readonly repositories: readonly string[];
+  readonly workspaceTarget: boolean;
+  readonly workspaceFolders: readonly string[];
+  readonly sexton: { readonly command: string };
+  readonly timezone: string;
+  readonly hour: number;
+}
+
+export interface StateDoc {
+  readonly now: string;
+  readonly config: Config;
+  readonly demo: boolean;
+  readonly label?: string;
+  readonly configProblem?: readonly string[];
+  readonly targets?: readonly Target[];
+  readonly round?: { readonly id: string; readonly status: string; readonly endedAt?: string; readonly trigger?: string } | null;
+  readonly changes?: ChangesDoc;
+  readonly brief?: Brief | null;
+  readonly nightlog?: readonly NightLogEntry[];
+  readonly history?: readonly HistoryRound[];
+  readonly running?: { readonly startedAt: string } | null;
+  readonly requested?: boolean | { readonly requestedAt?: string; readonly reason?: string | null };
+  readonly replays?: readonly { readonly slug: string; readonly title: string }[];
+  readonly next?: string | null;
+}
+
+export interface ReplayStep {
+  readonly title: string;
+  readonly happened: string;
+  readonly shows: string;
+}
+
+export interface ReplayFile {
+  readonly replay: {
+    readonly id: string;
+    readonly title: string;
+    readonly summary: string;
+    readonly sources: readonly { readonly label: string; readonly url: string }[];
+    readonly steps: readonly ReplayStep[];
+    readonly why: string;
+  };
+}
+
+export interface DemoRound {
+  readonly label: string;
+  readonly steps: readonly { readonly at: string; readonly text: string }[];
+}

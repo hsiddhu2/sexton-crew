@@ -1,0 +1,156 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createApi } from "../src/api";
+import { VigilPage } from "../src/components/vigil-page";
+import { demoState, fakeTransport, seedJson, CONFIG } from "./fixtures";
+import type { StateDoc } from "../src/types";
+
+afterEach(cleanup);
+
+async function renderWith(state: StateDoc, extra: Record<string, unknown> = {}) {
+  const { transport, calls } = fakeTransport({ "GET /apps/sexton-vigil/api/state": () => state, ...extra });
+  render(<VigilPage api={createApi(transport)} now={() => new Date("2026-11-28T09:00:00Z")} />);
+  await screen.findByRole("heading", { level: 2, name: /Morning brief/ });
+  return calls;
+}
+
+describe("the page in Demo mode (Requirements 2, 10.2)", () => {
+  it("shows the sections in the spec's order", async () => {
+    await renderWith(demoState());
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(["Morning brief: 1 alarm", "What changed overnight", "The graves", "Night log", "Replays", "Settings"]);
+  });
+
+  it("says Demo data once in each view that shows seeded values", async () => {
+    await renderWith(demoState());
+    for (const id of ["sv-brief", "sv-changes", "sv-graves", "sv-log"]) {
+      const section = document.getElementById(id)!.closest("section")!;
+      expect(within(section).getAllByText("Demo data")).toHaveLength(1);
+    }
+  });
+
+  it("lists alarms first with proof, and keeps the ignore collapsed but present", async () => {
+    await renderWith(demoState());
+    const brief = document.getElementById("sv-brief")!.closest("section")!;
+    const groups = within(brief).getAllByRole("heading", { level: 3 }).map((h) => h.textContent ?? "");
+    expect(groups.slice(0, 4).map((g) => g.replace(/\d+$/, "").trim())).toEqual(["Alarms", "Watch", "Ignored", "Kept quiet"]);
+    expect(within(brief).getByText(/Show 1 ignored change/)).toBeTruthy();
+    expect(within(brief).getAllByText(/^Proof:/).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("shows the Workspace target at a glance", async () => {
+    await renderWith(demoState());
+    fireEvent.click(screen.getByRole("tab", { name: /Workspace/ }));
+    const panel = screen.getByLabelText("What the Workspace target watches");
+    expect(within(panel).getByRole("heading", { name: /Watched as npm packages 3/ })).toBeTruthy();
+    expect(within(panel).getByRole("heading", { name: /Not an npm package, not scanned 3/ })).toBeTruthy();
+    expect(within(panel).getByText("fetch")).toBeTruthy();
+    expect(within(panel).getByText(/Started by notes \(user MCP file\)/)).toBeTruthy();
+    expect(within(panel).getByText("version looked up today, not the version your last start fetched")).toBeTruthy();
+  });
+
+  it("opens a grave with every signal and its source, and an unavailable signal says so", async () => {
+    await renderWith(demoState());
+    fireEvent.click(screen.getByRole("tab", { name: /demo\/shop/ }));
+    fireEvent.click(screen.getByRole("button", { name: /@demo\/logger 4\.0\.2, Alive/ }));
+    const drawer = screen.getByLabelText("Details of @demo/logger");
+    expect(within(drawer).getByText("unavailable")).toBeTruthy();
+    expect(within(drawer).getByText(/the advisory source did not answer/)).toBeTruthy();
+  });
+
+  it("replays a seeded round on the run button, makes no other call, and moves focus to the Brief", async () => {
+    const calls = await renderWith(demoState(), { "POST /apps/sexton-vigil/api/rounds/request": { demo: true, requested: false, round: seedJson("demo-round.json") } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Run tonight's rounds now/ }));
+    });
+    await screen.findByRole("heading", { name: "A seeded round" });
+    expect(document.activeElement?.id).toBe("sv-brief");
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /apps/sexton-vigil/api/state", "POST /apps/sexton-vigil/api/rounds/request"]);
+    for (const c of calls) expect(c.path.startsWith("/apps/sexton-vigil/api/")).toBe(true);
+  });
+
+  it("opens a replay at step 1 and moves only on a press", async () => {
+    await renderWith(demoState(), { "GET /apps/sexton-vigil/api/replay/keyv": seedJson("replay/keyv.json") });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Open the keyv replay" }));
+    });
+    expect(await screen.findByText("Step 1 of 2")).toBeTruthy();
+    expect(screen.getAllByText("Reconstructed from public reports. Not a live scan.").length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole("button", { name: "Next step" }));
+    expect(screen.getByText("Step 2 of 2")).toBeTruthy();
+  });
+});
+
+describe("the page out of Demo mode", () => {
+  const live = (extra: Partial<StateDoc> = {}): StateDoc => ({ now: "2026-11-28T09:00:00Z", config: { ...CONFIG, demoMode: false }, demo: false, targets: [], changes: { changes: [] }, brief: null, nightlog: [], history: [], replays: [], next: "Add a repository to watch or turn on the Workspace target.", ...extra });
+
+  it("shows no seeded value and names the next step with a button", async () => {
+    await renderWith(live());
+    expect(screen.queryByText("Demo data")).toBeNull();
+    expect(screen.queryByText(/@demo\//)).toBeNull();
+    expect(screen.getByText("Add a repository to watch or turn on the Workspace target.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Go to the settings" })).toBeTruthy();
+    expect(screen.getByText("No rounds yet. The sexton is still lacing his boots.")).toBeTruthy();
+  });
+
+  it("shows a failed round as a failure card with its reason and the next step, and no joke", async () => {
+    await renderWith(
+      live({
+        next: null,
+        round: { id: "2026-11-28-1", status: "failed" },
+        history: [{ id: "2026-11-28-1", night: "2026-11-28", status: "failed", brief: null }],
+        nightlog: [{ at: "2026-11-28T06:00:00Z", level: "error", text: "Round 2026-11-28-1 failed: Sexton unavailable. command not found: sexton", roundId: "2026-11-28-1" }],
+      }),
+    );
+    const alert = screen.getAllByRole("alert").find((a) => a.textContent?.includes("The last round failed"))!;
+    expect(alert.textContent).toContain("command not found: sexton");
+    expect(alert.textContent).not.toMatch(/coffee|boots|graves are/);
+    expect(within(alert).getByRole("button", { name: /Run tonight's rounds now/ })).toBeTruthy();
+  });
+
+  it("shows a First look Brief with each already-bad package, its reason and its source", async () => {
+    const brief = {
+      night: "2026-11-28",
+      kind: "first-look",
+      writtenBy: "template",
+      finishedAt: "2026-11-28T06:05:00Z",
+      roundStatus: "complete",
+      entries: [],
+      summary: "First look. This is the first round for 1 target(s), so there is nothing to compare yet. Changes are reported from the next night.",
+      firstLook: [{ target: "repo-x", label: "owner/x", status: "ok", scanned: 3, packages: [{ name: "left-pad", version: "1.3.0", state: "Dead", reason: "installed version is deprecated", proof: [{ signal: "deprecated", source: "https://registry.npmjs.org/left-pad", fetchedAt: "2026-11-28T06:00:00.000Z" }] }] }],
+    };
+    await renderWith(live({ next: null, brief: brief as StateDoc["brief"], history: [{ id: "2026-11-28-1", night: "2026-11-28", status: "complete", endedAt: "2026-11-28T06:05:00Z", brief: { kind: "first-look", verdicts: {} } }] }));
+    expect(screen.getByRole("heading", { name: "Morning brief: First look" })).toBeTruthy();
+    expect(screen.getByText("installed version is deprecated")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "https://registry.npmjs.org/left-pad" })).toBeTruthy();
+    expect(screen.queryByText(/Quiet night/)).toBeNull();
+    const changes = document.getElementById("sv-changes")!.closest("section")!;
+    expect(within(changes).getByText("There is no earlier round to compare with yet. Changes are reported from the next night.")).toBeTruthy();
+    expect(within(changes).queryByText(/undisturbed/)).toBeNull();
+  });
+
+  it("starts a manual round and shows that it was started", async () => {
+    let requested = false;
+    const calls = await renderWith(live({ next: null, history: [{ id: "2026-11-27-1", night: "2026-11-27", status: "complete", endedAt: "2026-11-28T06:00:00Z", brief: null }] }), {
+      "POST /apps/sexton-vigil/api/rounds/request": () => {
+        requested = true;
+        return { requested: true, started: true, reason: null };
+      },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Run tonight's rounds now" })[0]);
+    });
+    await waitFor(() => expect(requested).toBe(true));
+    expect(screen.getByText("The rounds were started. The new Brief appears here when they end.")).toBeTruthy();
+    expect(calls.some((c) => c.method === "POST")).toBe(true);
+  });
+
+  it("saves the settings and shows the Writer's refusal in words", async () => {
+    await renderWith(live(), { "PUT /apps/sexton-vigil/api/config": () => new Response(JSON.stringify({ errors: ['"gitlab.com/a/b" is not a GitHub repository address. Use https://github.com/owner/name.'] }), { status: 400 }) });
+    fireEvent.change(screen.getByLabelText(/GitHub repositories/), { target: { value: "gitlab.com/a/b" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    });
+    expect(await screen.findByText(/is not a GitHub repository address/)).toBeTruthy();
+  });
+});

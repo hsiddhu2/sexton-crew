@@ -44,6 +44,9 @@ def main():
         )
         if node_tests:
             steps.append(("node tests", ["node", "--test"] + node_tests))
+    vitest = os.path.join(ROOT, "ui-src", "node_modules", ".bin", "vitest")
+    if os.path.exists(vitest):
+        steps.append(("page tests", [vitest, "run", "--root", os.path.join(ROOT, "ui-src")]))
     for label, argv in steps:
         code, text = run(argv)
         if code != 0:

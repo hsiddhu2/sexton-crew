@@ -1,0 +1,65 @@
+import type { ChangesDoc, Target } from "../types";
+import { kindText } from "../logic/state-look";
+import { DemoTag } from "./demo-tag";
+import { OutsideText } from "./outside-text";
+import { StateChip } from "./state-chip";
+
+// Every Change of the last round, with what the gate did with it. Requirement 10.2.
+export function ChangesSection({ doc, targets, demo, firstNight, olderShown }: { readonly doc: ChangesDoc; readonly targets: readonly Target[]; readonly demo: boolean; readonly firstNight: boolean; readonly olderShown: boolean }) {
+  const material = new Set(doc.material ?? []);
+  const quiet = new Set((doc.keptQuiet ?? []).map((k) => k.change.id));
+  const label = (id: string) => targets.find((t) => t.id === id)?.label ?? id;
+  return (
+    <section className="sv-section" aria-labelledby="sv-changes">
+      <div className="sv-section-head">
+        <h2 className="sv-h2" id="sv-changes">
+          What changed overnight
+        </h2>
+        {demo ? <DemoTag /> : null}
+      </div>
+      {olderShown ? <p className="sv-note">This shows the latest round, not the earlier night picked above.</p> : null}
+      {!doc.changes.length ? (
+        <div className="sv-empty">
+          {firstNight ? <p>There is no earlier round to compare with yet. Changes are reported from the next night.</p> : <p>Nothing changed since the last round. The ground is undisturbed.</p>}
+        </div>
+      ) : (
+        <div className="sv-table-wrap">
+          <table className="sv-table">
+            <thead>
+              <tr>
+                <th scope="col">Package</th>
+                <th scope="col">Target</th>
+                <th scope="col">Change</th>
+                <th scope="col">From</th>
+                <th scope="col">To</th>
+                <th scope="col">State</th>
+                <th scope="col">Sent to the Judge</th>
+              </tr>
+            </thead>
+            <tbody>
+              {doc.changes.map((c) => (
+                <tr key={c.id}>
+                  <td>
+                    <OutsideText value={c.package} max={200} />
+                  </td>
+                  <td>
+                    <OutsideText value={label(c.target)} max={100} />
+                  </td>
+                  <td>{kindText(c.kind)}</td>
+                  <td className="sv-mono">
+                    <OutsideText value={c.from ?? "none"} max={80} />
+                  </td>
+                  <td className="sv-mono">
+                    <OutsideText value={c.to ?? "none"} max={80} />
+                  </td>
+                  <td>{c.state ? <StateChip state={c.state} /> : null}</td>
+                  <td>{material.has(c.id) ? "Yes, material" : quiet.has(c.id) ? "No, kept quiet by a waiver" : "No, not material"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

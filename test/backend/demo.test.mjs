@@ -57,7 +57,8 @@ function trap() {
 
 function demoCtx() {
   const data = tmpData();
-  return { data, ctx: makeContext({ dataDir: data, seedDir: SEED, now: () => Date.parse("2026-11-28T07:00:00Z"), gatewayOrigin: "", settleMs: 0 }) };
+  // The gateway is known and fetch is the real one, so a Demo mode call to the gateway would hit the trap.
+  return { data, ctx: makeContext({ dataDir: data, seedDir: SEED, now: () => Date.parse("2026-11-28T07:00:00Z"), gatewayOrigin: "", settleMs: 0, gateway: { origin: "http://127.0.0.1:5476", secret: "x" }, fetch: (...a) => globalThis.fetch(...a) }) };
 }
 
 const ROUTES = [
@@ -114,7 +115,9 @@ test("the Writer imports only what it needs and makes no outgoing call", () => {
   assert.deepEqual(imports, ["node:crypto", "node:fs", "node:http", "node:path", "node:url"]);
   assert.equal(/\bimport\(/.test(source), false, "no dynamic import");
   assert.equal(/\brequire\(/.test(source), false, "no require");
-  for (const call of ["fetch(", "http.request(", "http.get(", "net.connect(", "spawn(", "execFile("]) assert.equal(source.includes(call), false, call);
+  for (const call of ["http.request(", "http.get(", "net.connect(", "spawn(", "execFile("]) assert.equal(source.includes(call), false, call);
+  // The one outgoing call is ctx.fetch, made only in gatewayCall, to the gateway origin the gateway proved.
+  assert.deepEqual([...source.matchAll(/([\w.]*)fetch\(/g)].map((m) => m[1]), ["ctx."]);
   // node:http is used only to serve: createServer, never a client call.
   assert.deepEqual([...source.matchAll(/\bhttp\.(\w+)/g)].map((m) => m[1]), ["createServer"]);
 });
@@ -148,7 +151,7 @@ test("turning Demo mode off shows no seeded value and names the next step", asyn
   assert.equal(state.demo, false);
   assert.deepEqual(state.targets, []);
   assert.equal(state.brief, null);
-  assert.deepEqual(state.changes, []);
+  assert.deepEqual(state.changes.changes, []);
   assert.equal(state.next, "Add a repository to watch or turn on the Workspace target.");
   assert.equal(JSON.stringify(state).includes("@demo/"), false);
   const res = await handle(ctx, { method: "POST", url: "/api/rounds/request", headers: local, body: "{}" });

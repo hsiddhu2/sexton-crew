@@ -1,0 +1,2028 @@
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAppApi } from "@kirocrew/app-sdk";
+import { CircleCheck, CircleHelp, Clock, Eye, Flame, Ghost, Hourglass, Info, Moon, Play, Siren, Skull, Sprout, TriangleAlert } from "lucide-react";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+// src/api.ts
+var API_BASE = "/apps/sexton-vigil/api";
+var ApiError = class extends Error {
+	status;
+	errors;
+	constructor(message, status, errors = []) {
+		super(message);
+		this.status = status;
+		this.errors = errors;
+	}
+};
+async function readError(err) {
+	const e = err;
+	let errors = [];
+	let message = "The Writer could not answer.";
+	if (typeof e?.body === "string") try {
+		const parsed = JSON.parse(e.body);
+		if (Array.isArray(parsed.errors)) errors = parsed.errors.map(String);
+		if (typeof parsed.error === "string") message = parsed.error;
+	} catch {}
+	return new ApiError(errors[0] ?? message, typeof e?.status === "number" ? e.status : 0, errors);
+}
+function createApi(transport) {
+	async function call(path, init) {
+		let res;
+		try {
+			res = await transport.raw(`${API_BASE}${path}`, init);
+		} catch (err) {
+			throw await readError(err);
+		}
+		if (!res.ok) {
+			const body = await res.text().catch(() => "");
+			throw await readError({
+				status: res.status,
+				body
+			});
+		}
+		return await res.json();
+	}
+	const json = (method, body) => ({
+		method,
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(body)
+	});
+	return {
+		state: () => call("/state"),
+		saveConfig: (update) => call("/config", json("PUT", update)),
+		requestRounds: () => call("/rounds/request", json("POST", {})),
+		replay: (slug) => call(`/replay/${encodeURIComponent(slug)}`),
+		roundBrief: (roundId) => call(`/round/${encodeURIComponent(roundId)}/brief`)
+	};
+}
+// src/host.ts
+function useTransport() {
+	return useAppApi();
+}
+// src/logic/time.ts
+function formatTime(iso, timeZone) {
+	if (!iso) return "time unknown";
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return "time unknown";
+	try {
+		return new Intl.DateTimeFormat("en-GB", {
+			timeZone,
+			day: "numeric",
+			month: "short",
+			hour: "2-digit",
+			minute: "2-digit",
+			hour12: false
+		}).format(date);
+	} catch {
+		return date.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+	}
+}
+function formatAge(ms) {
+	if (!Number.isFinite(ms) || ms < 0) return "a moment";
+	const minutes = Math.floor(ms / 6e4);
+	if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+	const hours = Math.floor(minutes / 60);
+	if (hours < 48) return `${hours} hour${hours === 1 ? "" : "s"}`;
+	const days = Math.floor(hours / 24);
+	return `${days} day${days === 1 ? "" : "s"}`;
+}
+function localNight(at, timeZone) {
+	try {
+		const parts = new Intl.DateTimeFormat("en-CA", {
+			timeZone,
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit"
+		}).formatToParts(at);
+		const get = (t) => parts.find((p) => p.type === t)?.value ?? "";
+		return `${get("year")}-${get("month")}-${get("day")}`;
+	} catch {
+		return at.toISOString().slice(0, 10);
+	}
+}
+function localHour(at, timeZone) {
+	try {
+		const value = new Intl.DateTimeFormat("en-GB", {
+			timeZone,
+			hour: "2-digit",
+			hour12: false
+		}).format(at);
+		return Number(value) % 24;
+	} catch {
+		return at.getUTCHours();
+	}
+}
+function previousNight(night) {
+	const d = /* @__PURE__ */ new Date(`${night}T12:00:00Z`);
+	d.setUTCDate(d.getUTCDate() - 1);
+	return d.toISOString().slice(0, 10);
+}
+var COMPLETE = /* @__PURE__ */ new Set(["complete", "late-complete"]);
+function nightRows(history, now, timeZone, hour, count = 14) {
+	if (!history.length) return [];
+	const byNight = /* @__PURE__ */ new Map();
+	for (const round of history) {
+		const list = byNight.get(round.night) ?? [];
+		list.push(round);
+		byNight.set(round.night, list);
+	}
+	const first = [...byNight.keys()].sort()[0];
+	const rows = [];
+	let night = localNight(now, timeZone);
+	while (rows.length < count && night >= first) {
+		const rounds = byNight.get(night) ?? [];
+		if (!(night === localNight(now, timeZone) && localHour(now, timeZone) < hour && rounds.length === 0)) rows.push({
+			night,
+			rounds,
+			missed: rounds.length === 0
+		});
+		night = previousNight(night);
+	}
+	return rows;
+}
+function staleNotice(history, now) {
+	const done = history.filter((r) => r.status && COMPLETE.has(r.status) && r.endedAt).map((r) => Date.parse(r.endedAt)).filter(Number.isFinite);
+	if (!history.length) return null;
+	if (!done.length) return "No round has completed yet.";
+	const age = now.getTime() - Math.max(...done);
+	if (age <= 936e5) return null;
+	return `Last rounds: ${formatAge(age)} ago. The machine may have been asleep.`;
+}
+// src/logic/run-state.ts
+var RUN_LABEL = "Run tonight's rounds now";
+function runView(input) {
+	if (input.running) return {
+		label: "Rounds running",
+		disabled: true,
+		status: `Rounds are running. They started at ${formatTime(input.running.startedAt, input.timeZone)}.`
+	};
+	if (input.busy) return {
+		label: "Asking for the rounds",
+		disabled: true,
+		status: "Asking the gateway to start the rounds."
+	};
+	if (input.requested && !input.demo) {
+		const reason = typeof input.requested === "object" ? input.requested.reason : null;
+		if (reason) return {
+			label: RUN_LABEL,
+			disabled: false,
+			status: `The rounds were asked for. ${reason} Press again to try now.`
+		};
+		return {
+			label: "Rounds requested",
+			disabled: true,
+			status: "The rounds were asked for and will start in a moment."
+		};
+	}
+	return {
+		label: RUN_LABEL,
+		disabled: false,
+		status: input.demo ? "Demo data. Pressing it replays a seeded round." : null
+	};
+}
+var PALETTE_CSS = `.sv-root{${Object.entries({
+	bg: "#0f0d1a",
+	bg2: "#141127",
+	panel: "#17142a",
+	panel2: "#1d1a33",
+	line: "#2a2644",
+	line2: "#3a3560",
+	text: "#eeebf7",
+	muted: "#a19cba",
+	faint: "#8a85a6",
+	accent: "#f2c46b",
+	accentInk: "#1a1206",
+	focus: "#e8a30c",
+	moon: "#f2a030",
+	marker: "#f6e7c1",
+	silhouette: "#08060f",
+	skyTop: "#0e0b1a",
+	skyMid: "#241339",
+	alive: "#8fe3d0",
+	restless: "#e69f00",
+	haunted: "#56b4e9",
+	dead: "#bfb8ad",
+	possessed: "#cc79a7",
+	error: "#ff8a80"
+}).map(([k, v]) => `--sv-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}:${v};`).join("")}}`;
+// src/styles.ts
+var STYLES = `
+.sv-root{box-sizing:border-box;width:100%;max-width:1120px;margin:0 auto;padding:24px 24px 48px;color:var(--sv-text);background:var(--sv-bg);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;min-width:0;overflow-x:hidden}
+.sv-root *,.sv-root *::before,.sv-root *::after{box-sizing:border-box}
+.sv-root :focus-visible{outline:2px solid var(--sv-focus);outline-offset:2px;border-radius:4px}
+.sv-root a{color:var(--sv-marker);text-underline-offset:2px}
+.sv-root code,.sv-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+.sv-hero{position:relative;overflow:hidden;border:1px solid var(--sv-line);border-radius:12px;padding:20px 24px;margin-bottom:16px;background:linear-gradient(180deg,var(--sv-sky-top),var(--sv-sky-mid))}
+.sv-hero-row{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;position:relative}
+.sv-moon{position:absolute;right:28px;top:-26px;width:72px;height:72px;border-radius:50%;background:var(--sv-moon);opacity:.18}
+.sv-title{margin:0;font-size:26px;line-height:1.2;font-weight:650;letter-spacing:.2px}
+.sv-sub{margin:4px 0 0;color:var(--sv-muted);font-size:14px}
+.sv-run{display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:340px}
+.sv-run-status{color:var(--sv-muted);font-size:13px;text-align:right}
+.sv-btn{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--sv-line2);background:var(--sv-panel2);color:var(--sv-text);font:inherit;font-weight:550;cursor:pointer}
+.sv-btn:hover:not(:disabled){border-color:var(--sv-muted)}
+.sv-btn:disabled{opacity:.6;cursor:not-allowed}
+.sv-btn-primary{background:var(--sv-accent);border-color:var(--sv-accent);color:var(--sv-accent-ink)}
+.sv-btn-primary:hover:not(:disabled){filter:brightness(1.06);border-color:var(--sv-accent)}
+.sv-btn-small{min-height:28px;padding:0 10px;font-size:13px;font-weight:500}
+.sv-link-btn{background:none;border:0;padding:0;color:var(--sv-marker);font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.sv-banner{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--sv-line2);border-radius:10px;padding:10px 16px;margin-bottom:16px;background:var(--sv-panel)}
+.sv-banner p{margin:0}
+.sv-banner-warn{border-left:4px solid var(--sv-restless)}
+.sv-banner-demo{border-left:4px solid var(--sv-accent)}
+.sv-banner-error{border-left:4px solid var(--sv-error)}
+.sv-section{border:1px solid var(--sv-line);border-radius:12px;background:var(--sv-panel);padding:20px 24px;margin-bottom:16px;min-width:0}
+.sv-section-head{display:flex;gap:12px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.sv-h2{margin:0;font-size:20px;line-height:1.3;font-weight:620}
+.sv-h3{margin:0 0 8px;font-size:16px;font-weight:600}
+.sv-meta{color:var(--sv-muted);font-size:13px;margin:0}
+.sv-demo-tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--sv-accent);border:1px solid var(--sv-accent);border-radius:999px;padding:2px 8px}
+.sv-summary{margin:0 0 16px;font-size:16px;line-height:1.55;max-width:72ch}
+.sv-group{margin-top:16px}
+.sv-group-head{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:14px;font-weight:650;letter-spacing:.3px;text-transform:uppercase;color:var(--sv-muted)}
+.sv-entry{border:1px solid var(--sv-line);border-radius:10px;padding:12px 16px;background:var(--sv-bg2);margin-bottom:8px;min-width:0}
+.sv-entry-alarm{border-left:4px solid var(--sv-possessed)}
+.sv-entry-watch{border-left:4px solid var(--sv-restless)}
+.sv-entry-ignore{border-left:4px solid var(--sv-line2)}
+.sv-entry-not-judged{border-left:4px dashed var(--sv-faint)}
+.sv-entry-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sv-entry-pkg{font-weight:600;overflow-wrap:anywhere}
+.sv-entry-reason{margin:6px 0 0;overflow-wrap:anywhere}
+.sv-proof{margin:6px 0 0;color:var(--sv-muted);font-size:13px;overflow-wrap:anywhere}
+.sv-chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600;border:1px solid var(--sv-line2);color:var(--sv-text);background:var(--sv-panel2);white-space:nowrap}
+.sv-chip-alarm{border-color:var(--sv-possessed);color:var(--sv-possessed)}
+.sv-chip-watch{border-color:var(--sv-restless);color:var(--sv-restless)}
+.sv-chip-Possessed{border-color:var(--sv-possessed);color:var(--sv-possessed)}
+.sv-chip-Dead{border-color:var(--sv-dead);color:var(--sv-dead)}
+.sv-chip-Haunted{border-color:var(--sv-haunted);color:var(--sv-haunted)}
+.sv-chip-Restless{border-color:var(--sv-restless);color:var(--sv-restless)}
+.sv-chip-Alive{border-color:var(--sv-alive);color:var(--sv-alive)}
+.sv-details summary{cursor:pointer;color:var(--sv-muted);font-weight:550}
+.sv-part{border-top:1px solid var(--sv-line);padding-top:12px;margin-top:12px}
+.sv-list{list-style:none;margin:0;padding:0}
+.sv-list>li{padding:8px 0;border-top:1px solid var(--sv-line)}
+.sv-list>li:first-child{border-top:0}
+.sv-table-wrap{overflow-x:auto;max-width:100%}
+.sv-table{width:100%;border-collapse:collapse;font-size:13px}
+.sv-table th{text-align:left;font-weight:600;color:var(--sv-muted);padding:8px;border-bottom:1px solid var(--sv-line2);white-space:nowrap}
+.sv-table td{padding:8px;border-bottom:1px solid var(--sv-line);vertical-align:top;overflow-wrap:anywhere}
+.sv-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--sv-line2);margin-bottom:16px}
+.sv-tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--sv-muted);font:inherit;font-weight:550;padding:8px 12px;cursor:pointer}
+.sv-tab[aria-selected="true"]{color:var(--sv-text);border-bottom-color:var(--sv-accent)}
+.sv-graves{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px}
+.sv-grave{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 8px 10px;border:1px solid var(--sv-line);border-radius:10px;background:var(--sv-bg2);color:var(--sv-text);font:inherit;cursor:pointer;min-width:0;transition:transform .15s ease,border-color .15s ease}
+.sv-grave:hover{transform:translateY(-2px);border-color:var(--sv-line2)}
+.sv-grave[aria-pressed="true"]{border-color:var(--sv-accent)}
+.sv-grave svg{display:block}
+.sv-grave-name{font-size:13px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-grave-version{font-size:12px;color:var(--sv-muted)}
+.sv-drawer{border:1px solid var(--sv-line2);border-radius:10px;background:var(--sv-bg2);padding:16px;margin-top:16px}
+.sv-kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}
+.sv-kv dt{color:var(--sv-muted)}
+.sv-kv dd{margin:0;overflow-wrap:anywhere}
+.sv-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.sv-box{border:1px solid var(--sv-line);border-radius:10px;padding:12px 16px;background:var(--sv-bg2);min-width:0}
+.sv-box-head{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:14px;font-weight:650}
+.sv-count{color:var(--sv-muted);font-weight:500}
+.sv-note{color:var(--sv-muted);font-size:13px}
+.sv-empty{border:1px dashed var(--sv-line2);border-radius:10px;padding:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.sv-empty p{margin:0}
+.sv-log li{display:grid;grid-template-columns:20px 120px minmax(0,1fr);gap:8px;align-items:start;font-size:13px}
+.sv-log time{color:var(--sv-muted)}
+.sv-level-warn{color:var(--sv-restless)}
+.sv-level-error{color:var(--sv-error)}
+.sv-nights{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.sv-night{display:inline-flex;flex-direction:column;align-items:flex-start;min-width:96px;padding:6px 10px;border:1px solid var(--sv-line);border-radius:8px;background:var(--sv-bg2);color:var(--sv-text);font:inherit;font-size:12px;cursor:pointer}
+.sv-night[aria-current="true"]{border-color:var(--sv-accent)}
+.sv-night-missed{border-style:dashed;color:var(--sv-muted);cursor:default}
+.sv-replays{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.sv-step{border:1px solid var(--sv-line);border-radius:10px;padding:16px;background:var(--sv-bg2)}
+.sv-step-nav{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.sv-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 24px}
+.sv-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sv-field label,.sv-field legend{font-weight:600;font-size:13px}
+.sv-field input,.sv-field textarea,.sv-field select{font:inherit;color:var(--sv-text);background:var(--sv-bg2);border:1px solid var(--sv-line2);border-radius:8px;padding:8px 10px;min-width:0;width:100%}
+.sv-field textarea{min-height:72px;resize:vertical}
+.sv-check{flex-direction:row;align-items:center;gap:8px}
+.sv-check input{width:auto}
+.sv-errors{color:var(--sv-error);margin:8px 0 0;padding-left:20px}
+.sv-sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media (max-width:720px){.sv-two,.sv-form{grid-template-columns:minmax(0,1fr)}.sv-root{padding:16px}.sv-log li{grid-template-columns:20px minmax(0,1fr)}.sv-log time{grid-column:2}}
+@media (prefers-reduced-motion:reduce){.sv-root *,.sv-root *::before,.sv-root *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.sv-grave:hover{transform:none}}
+`;
+// src/logic/state-look.ts
+var STATE_ORDER = [
+	"Possessed",
+	"Dead",
+	"Haunted",
+	"Restless",
+	"Alive"
+];
+var STATE_LOOK = {
+	Possessed: {
+		state: "Possessed",
+		label: "Possessed",
+		form: "stone-cracked",
+		icon: "Flame",
+		meaning: "Its hands or its behaviour changed in a way that looks like a takeover."
+	},
+	Dead: {
+		state: "Dead",
+		label: "Dead",
+		form: "cross",
+		icon: "Skull",
+		meaning: "Deprecated, or abandoned with an open advisory."
+	},
+	Haunted: {
+		state: "Haunted",
+		label: "Haunted",
+		form: "stone-ghost",
+		icon: "Ghost",
+		meaning: "A high or critical advisory is open."
+	},
+	Restless: {
+		state: "Restless",
+		label: "Restless",
+		form: "stone-tilted",
+		icon: "Hourglass",
+		meaning: "No release for a long time, or not enough could be read."
+	},
+	Alive: {
+		state: "Alive",
+		label: "Alive",
+		form: "stone-round",
+		icon: "Sprout",
+		meaning: "No rule matched."
+	}
+};
+function lookOf(state) {
+	return STATE_LOOK[state] ?? STATE_LOOK.Restless;
+}
+var VERDICT_ORDER = [
+	"alarm",
+	"watch",
+	"ignore",
+	"not-judged"
+];
+var VERDICT_LOOK = {
+	alarm: {
+		verdict: "alarm",
+		label: "Alarm",
+		heading: "Alarms",
+		icon: "Siren"
+	},
+	watch: {
+		verdict: "watch",
+		label: "Watch",
+		heading: "Watch",
+		icon: "Eye"
+	},
+	ignore: {
+		verdict: "ignore",
+		label: "Ignore",
+		heading: "Ignored",
+		icon: "CircleCheck"
+	},
+	"not-judged": {
+		verdict: "not-judged",
+		label: "Not judged",
+		heading: "Not judged",
+		icon: "CircleHelp"
+	}
+};
+var KIND_TEXT = {
+	"new-package": "new package",
+	"removed-package": "package removed",
+	"version-changed": "version changed",
+	"state-changed": "state changed",
+	"advisory-added": "advisory added",
+	"maintainer-change": "maintainer changed",
+	"provenance-regression": "provenance lost",
+	"new-install-script": "install script added",
+	"new-dependency-risk": "risky new dependency",
+	"publisher-token": "publisher moved to a token",
+	"publisher-change": "publisher changed",
+	"signal-unavailable": "signal could not be read",
+	"target-unavailable": "target could not be read",
+	"package-unavailable": "version could not be found"
+};
+function kindText(kind) {
+	return KIND_TEXT[kind] ?? kind;
+}
+// src/logic/brief-groups.ts
+function groupBrief(brief) {
+	const counts = {
+		alarm: 0,
+		watch: 0,
+		ignore: 0,
+		"not-judged": 0
+	};
+	const by = {
+		alarm: [],
+		watch: [],
+		ignore: [],
+		"not-judged": []
+	};
+	for (const entry of brief.entries ?? []) {
+		const verdict = VERDICT_ORDER.includes(entry.verdict) ? entry.verdict : "not-judged";
+		by[verdict].push(entry);
+		counts[verdict] += 1;
+	}
+	return {
+		groups: VERDICT_ORDER.filter((v) => by[v].length > 0).map((verdict) => ({
+			verdict,
+			entries: by[verdict]
+		})),
+		keptQuiet: brief.keptQuiet ?? [],
+		counts
+	};
+}
+function briefKind(brief) {
+	if (brief.kind === "first-look" || brief.kind === "quiet" || brief.kind === "judged") return brief.kind;
+	return brief.entries && brief.entries.length ? "judged" : "quiet";
+}
+function briefTitle(brief) {
+	const kind = briefKind(brief);
+	if (kind === "first-look") return "First look";
+	if (kind === "quiet") return "Quiet night";
+	const { counts } = groupBrief(brief);
+	if (counts.alarm) return `${counts.alarm} alarm${counts.alarm === 1 ? "" : "s"}`;
+	if (counts.watch) return `${counts.watch} to watch`;
+	if (counts["not-judged"]) return `${counts["not-judged"]} not judged`;
+	return "Nothing to act on";
+}
+// src/components/icon.tsx
+var ICONS = {
+	CircleCheck,
+	CircleHelp,
+	Clock,
+	Eye,
+	Flame,
+	Ghost,
+	Hourglass,
+	Info,
+	Moon,
+	Play,
+	Siren,
+	Skull,
+	Sprout,
+	TriangleAlert
+};
+function Icon({ name, size = 16 }) {
+	const Component = ICONS[name];
+	return /* @__PURE__ */ jsx(Component, {
+		size,
+		"aria-hidden": "true",
+		focusable: "false"
+	});
+}
+var CUT_MARK = " [cut]";
+function clip(value, max = 500) {
+	const text = typeof value === "string" ? value : value === null || value === void 0 ? "" : String(value);
+	const chars = Array.from(text);
+	if (chars.length <= max) return {
+		text,
+		cut: false
+	};
+	return {
+		text: chars.slice(0, max).join(""),
+		cut: true
+	};
+}
+// src/components/outside-text.tsx
+function OutsideText({ value, max }) {
+	const { text, cut } = clip(value, max);
+	return /* @__PURE__ */ jsxs(Fragment, { children: [text, cut ? /* @__PURE__ */ jsx("span", {
+		className: "sv-note",
+		title: "This text was longer than 500 characters and was cut.",
+		children: CUT_MARK
+	}) : null] });
+}
+// src/components/source-time.tsx
+function isWebLink(value) {
+	return /^https:\/\/[^\s]+$/.test(value);
+}
+function SourceTime({ source, fetchedAt, timeZone }) {
+	if (!source) return /* @__PURE__ */ jsx("span", { children: "No source" });
+	return /* @__PURE__ */ jsxs("span", { children: [
+		isWebLink(source) ? /* @__PURE__ */ jsx("a", {
+			href: source,
+			target: "_blank",
+			rel: "noreferrer noopener",
+			children: /* @__PURE__ */ jsx(OutsideText, {
+				value: source,
+				max: 160
+			})
+		}) : /* @__PURE__ */ jsx("code", { children: /* @__PURE__ */ jsx(OutsideText, {
+			value: source,
+			max: 160
+		}) }),
+		", read ",
+		/* @__PURE__ */ jsx("time", {
+			dateTime: fetchedAt ?? void 0,
+			children: formatTime(fetchedAt, timeZone)
+		})
+	] });
+}
+// src/components/brief-entry.tsx
+function BriefEntryCard({ entry, timeZone }) {
+	const look = VERDICT_LOOK[entry.verdict] ?? VERDICT_LOOK["not-judged"];
+	const change = `${kindText(entry.kind)}${entry.from || entry.to ? `: ${entry.from ?? "none"} to ${entry.to ?? "none"}` : ""}`;
+	return /* @__PURE__ */ jsxs("article", {
+		className: `sv-entry sv-entry-${entry.verdict}`,
+		"aria-label": `${look.label}: ${entry.package}`,
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "sv-entry-top",
+				children: [
+					/* @__PURE__ */ jsxs("span", {
+						className: `sv-chip sv-chip-${entry.verdict}`,
+						children: [/* @__PURE__ */ jsx(Icon, {
+							name: look.icon,
+							size: 13
+						}), look.label]
+					}),
+					/* @__PURE__ */ jsx("span", {
+						className: "sv-entry-pkg",
+						children: /* @__PURE__ */ jsx(OutsideText, {
+							value: entry.package,
+							max: 200
+						})
+					}),
+					/* @__PURE__ */ jsxs("span", {
+						className: "sv-note",
+						children: [
+							"in ",
+							/* @__PURE__ */ jsx(OutsideText, {
+								value: entry.target,
+								max: 100
+							}),
+							", ",
+							change
+						]
+					})
+				]
+			}),
+			/* @__PURE__ */ jsx("p", {
+				className: "sv-entry-reason",
+				children: /* @__PURE__ */ jsx(OutsideText, {
+					value: entry.reason,
+					max: 400
+				})
+			}),
+			entry.verdict === "not-judged" ? null : /* @__PURE__ */ jsxs("p", {
+				className: "sv-proof",
+				children: [
+					"Proof: ",
+					/* @__PURE__ */ jsx("strong", { children: entry.signal }),
+					", ",
+					/* @__PURE__ */ jsx(SourceTime, {
+						source: entry.sourceUrl,
+						fetchedAt: entry.fetchedAt,
+						timeZone
+					})
+				]
+			})
+		]
+	});
+}
+// src/components/demo-tag.tsx
+function DemoTag() {
+	return /* @__PURE__ */ jsx("span", {
+		className: "sv-demo-tag",
+		children: "Demo data"
+	});
+}
+// src/components/state-chip.tsx
+function StateChip({ state }) {
+	const look = lookOf(state);
+	return /* @__PURE__ */ jsxs("span", {
+		className: `sv-chip sv-chip-${look.state}`,
+		"data-state": look.state,
+		children: [/* @__PURE__ */ jsx(Icon, {
+			name: look.icon,
+			size: 13
+		}), look.label]
+	});
+}
+// src/components/first-look.tsx
+function FirstLook({ parts, timeZone }) {
+	return /* @__PURE__ */ jsxs("div", { children: [parts.map((part) => /* @__PURE__ */ jsxs("div", {
+		className: "sv-part",
+		children: [/* @__PURE__ */ jsxs("h3", {
+			className: "sv-h3",
+			children: ["First look at ", /* @__PURE__ */ jsx(OutsideText, {
+				value: part.label,
+				max: 120
+			})]
+		}), part.status !== "ok" ? /* @__PURE__ */ jsxs("p", { children: [
+			"Could not be read on its first night: ",
+			part.reason ?? "unknown reason",
+			". Nothing is known about it yet."
+		] }) : /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsxs("p", {
+			className: "sv-meta",
+			children: [
+				part.scanned ?? 0,
+				" package(s) scanned.",
+				" ",
+				part.packages.length ? `${part.packages.length} already Possessed, Dead or Haunted.` : "None Possessed, Dead or Haunted from what could be read.",
+				part.unreadPackages ? ` ${part.unreadPackages} package(s) had signals that could not be read.` : ""
+			]
+		}), part.packages.length ? /* @__PURE__ */ jsx("ul", {
+			className: "sv-list",
+			children: part.packages.map((p) => /* @__PURE__ */ jsxs("li", { children: [
+				/* @__PURE__ */ jsxs("div", {
+					className: "sv-entry-top",
+					children: [
+						/* @__PURE__ */ jsx(StateChip, { state: p.state }),
+						/* @__PURE__ */ jsx("span", {
+							className: "sv-entry-pkg",
+							children: /* @__PURE__ */ jsx(OutsideText, {
+								value: p.name,
+								max: 200
+							})
+						}),
+						/* @__PURE__ */ jsx("span", {
+							className: "sv-mono",
+							children: p.version
+						})
+					]
+				}),
+				/* @__PURE__ */ jsx("div", {
+					className: "sv-entry-reason",
+					children: /* @__PURE__ */ jsx(OutsideText, {
+						value: p.reason,
+						max: 300
+					})
+				}),
+				/* @__PURE__ */ jsx("div", {
+					className: "sv-proof",
+					children: p.proof.length ? p.proof.map((c) => /* @__PURE__ */ jsxs("div", { children: [
+						/* @__PURE__ */ jsx("strong", { children: c.signal }),
+						", ",
+						/* @__PURE__ */ jsx(SourceTime, {
+							source: c.source,
+							fetchedAt: c.fetchedAt,
+							timeZone
+						})
+					] }, c.signal)) : "No readable signal backs this State tonight."
+				})
+			] }, p.name))
+		}) : null] })]
+	}, part.target)), /* @__PURE__ */ jsx("p", {
+		className: "sv-note",
+		style: { marginTop: 12 },
+		children: "Changes are reported from the next night."
+	})] });
+}
+// src/components/brief-section.tsx
+function roundLabel(r) {
+	if (!r.brief) return r.status === "failed" ? "failed" : "no brief";
+	if (r.brief.kind === "first-look") return "first look";
+	const a = r.brief.verdicts.alarm ?? 0;
+	if (a) return `${a} alarm${a === 1 ? "" : "s"}`;
+	if (r.brief.kind === "quiet") return "quiet";
+	return "judged";
+}
+var BriefSection = forwardRef(function BriefSection({ brief, demo, timeZone, nights, shownRound, onPickRound, emptyAction }, headingRef) {
+	return /* @__PURE__ */ jsxs("section", {
+		className: "sv-section",
+		"aria-labelledby": "sv-brief",
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "sv-section-head",
+				children: [/* @__PURE__ */ jsx("h2", {
+					className: "sv-h2",
+					id: "sv-brief",
+					ref: headingRef,
+					tabIndex: -1,
+					children: brief ? `Morning brief: ${briefTitle(brief)}` : "Morning brief"
+				}), demo ? /* @__PURE__ */ jsx(DemoTag, {}) : null]
+			}),
+			!brief ? /* @__PURE__ */ jsxs("div", {
+				className: "sv-empty",
+				children: [/* @__PURE__ */ jsx("p", { children: "No rounds yet. The sexton is still lacing his boots." }), emptyAction ? /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: "sv-btn",
+					onClick: emptyAction.onPress,
+					children: emptyAction.label
+				}) : null]
+			}) : /* @__PURE__ */ jsx(BriefBody, {
+				brief,
+				timeZone
+			}),
+			nights.length ? /* @__PURE__ */ jsxs("nav", {
+				"aria-label": "Earlier nights",
+				children: [/* @__PURE__ */ jsx("h3", {
+					className: "sv-h3",
+					style: { marginTop: 20 },
+					children: "Earlier nights"
+				}), /* @__PURE__ */ jsx("div", {
+					className: "sv-nights",
+					children: nights.map((n) => n.missed ? /* @__PURE__ */ jsxs("span", {
+						className: "sv-night sv-night-missed",
+						children: [/* @__PURE__ */ jsx("strong", { children: n.night }), "missed"]
+					}, n.night) : n.rounds.map((r) => /* @__PURE__ */ jsxs("button", {
+						type: "button",
+						className: "sv-night",
+						"aria-current": r.id === shownRound,
+						onClick: () => onPickRound(r),
+						children: [
+							/* @__PURE__ */ jsx("strong", { children: n.night }),
+							n.rounds.length > 1 ? `round ${r.id.slice(11)}, ` : "",
+							roundLabel(r)
+						]
+					}, r.id)))
+				})]
+			}) : null
+		]
+	});
+});
+function BriefBody({ brief, timeZone }) {
+	const kind = briefKind(brief);
+	const { groups, keptQuiet } = groupBrief(brief);
+	return /* @__PURE__ */ jsxs(Fragment, { children: [
+		/* @__PURE__ */ jsxs("p", {
+			className: "sv-meta",
+			children: [
+				"Night ",
+				brief.night,
+				". Round finished ",
+				formatTime(brief.finishedAt, timeZone),
+				", ",
+				brief.roundStatus ?? "status unknown",
+				". Written by ",
+				brief.writtenBy === "judge" ? "the Judge" : brief.writtenBy === "writer" ? "the Writer, because the Judge gave no usable answer" : "the nightly job, with no model",
+				"."
+			]
+		}),
+		/* @__PURE__ */ jsx("p", {
+			className: "sv-summary",
+			children: /* @__PURE__ */ jsx(OutsideText, {
+				value: brief.summary,
+				max: 3e3
+			})
+		}),
+		brief.firstLook && brief.firstLook.length ? /* @__PURE__ */ jsx(FirstLook, {
+			parts: brief.firstLook,
+			timeZone
+		}) : null,
+		groups.map((g) => /* @__PURE__ */ jsxs("div", {
+			className: "sv-group",
+			children: [/* @__PURE__ */ jsxs("h3", {
+				className: "sv-group-head",
+				children: [
+					/* @__PURE__ */ jsx(Icon, { name: VERDICT_LOOK[g.verdict].icon }),
+					VERDICT_LOOK[g.verdict].heading,
+					" ",
+					/* @__PURE__ */ jsx("span", {
+						className: "sv-count",
+						children: g.entries.length
+					})
+				]
+			}), g.verdict === "ignore" ? /* @__PURE__ */ jsxs("details", {
+				className: "sv-details",
+				children: [/* @__PURE__ */ jsxs("summary", { children: [
+					"Show ",
+					g.entries.length,
+					" ignored change(s) with their reasons"
+				] }), g.entries.map((e) => /* @__PURE__ */ jsx(BriefEntryCard, {
+					entry: e,
+					timeZone
+				}, e.changeId))]
+			}) : g.entries.map((e) => /* @__PURE__ */ jsx(BriefEntryCard, {
+				entry: e,
+				timeZone
+			}, e.changeId))]
+		}, g.verdict)),
+		keptQuiet.length ? /* @__PURE__ */ jsxs("div", {
+			className: "sv-group",
+			children: [/* @__PURE__ */ jsxs("h3", {
+				className: "sv-group-head",
+				children: ["Kept quiet ", /* @__PURE__ */ jsx("span", {
+					className: "sv-count",
+					children: keptQuiet.length
+				})]
+			}), /* @__PURE__ */ jsx("ul", {
+				className: "sv-list",
+				children: keptQuiet.map((k) => /* @__PURE__ */ jsxs("li", { children: [
+					/* @__PURE__ */ jsx("strong", { children: /* @__PURE__ */ jsx(OutsideText, {
+						value: k.change.package,
+						max: 200
+					}) }),
+					" ",
+					"in ",
+					/* @__PURE__ */ jsx(OutsideText, {
+						value: k.change.target,
+						max: 100
+					}),
+					", ",
+					kindText(k.change.kind),
+					". Waiver until ",
+					formatTime(k.waiver.expiresAt, timeZone),
+					": ",
+					/* @__PURE__ */ jsx(OutsideText, {
+						value: k.waiver.reason,
+						max: 300
+					})
+				] }, k.change.id))
+			})]
+		}) : null,
+		brief.leftOut ? /* @__PURE__ */ jsxs("p", {
+			className: "sv-note",
+			children: [brief.leftOut, " more material change(s) were left out of this Brief by the cap of 25."]
+		}) : null,
+		kind === "judged" && brief.notes && brief.notes.length ? /* @__PURE__ */ jsxs("details", {
+			className: "sv-details",
+			style: { marginTop: 12 },
+			children: [/* @__PURE__ */ jsxs("summary", { children: [
+				"What the Writer set aside (",
+				brief.notes.length,
+				")"
+			] }), /* @__PURE__ */ jsx("ul", { children: brief.notes.map((n, i) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx(OutsideText, {
+				value: n,
+				max: 300
+			}) }, i)) })]
+		}) : null
+	] });
+}
+// src/components/changes-section.tsx
+function ChangesSection({ doc, targets, demo, firstNight, olderShown }) {
+	const material = new Set(doc.material ?? []);
+	const quiet = new Set((doc.keptQuiet ?? []).map((k) => k.change.id));
+	const label = (id) => targets.find((t) => t.id === id)?.label ?? id;
+	return /* @__PURE__ */ jsxs("section", {
+		className: "sv-section",
+		"aria-labelledby": "sv-changes",
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "sv-section-head",
+				children: [/* @__PURE__ */ jsx("h2", {
+					className: "sv-h2",
+					id: "sv-changes",
+					children: "What changed overnight"
+				}), demo ? /* @__PURE__ */ jsx(DemoTag, {}) : null]
+			}),
+			olderShown ? /* @__PURE__ */ jsx("p", {
+				className: "sv-note",
+				children: "This shows the latest round, not the earlier night picked above."
+			}) : null,
+			!doc.changes.length ? /* @__PURE__ */ jsx("div", {
+				className: "sv-empty",
+				children: firstNight ? /* @__PURE__ */ jsx("p", { children: "There is no earlier round to compare with yet. Changes are reported from the next night." }) : /* @__PURE__ */ jsx("p", { children: "Nothing changed since the last round. The ground is undisturbed." })
+			}) : /* @__PURE__ */ jsx("div", {
+				className: "sv-table-wrap",
+				children: /* @__PURE__ */ jsxs("table", {
+					className: "sv-table",
+					children: [/* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsxs("tr", { children: [
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: "Package"
+						}),
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: "Target"
+						}),
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: "Change"
+						}),
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: "From"
+						}),
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: "To"
+						}),
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: "State"
+						}),
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: "Sent to the Judge"
+						})
+					] }) }), /* @__PURE__ */ jsx("tbody", { children: doc.changes.map((c) => /* @__PURE__ */ jsxs("tr", { children: [
+						/* @__PURE__ */ jsx("td", { children: /* @__PURE__ */ jsx(OutsideText, {
+							value: c.package,
+							max: 200
+						}) }),
+						/* @__PURE__ */ jsx("td", { children: /* @__PURE__ */ jsx(OutsideText, {
+							value: label(c.target),
+							max: 100
+						}) }),
+						/* @__PURE__ */ jsx("td", { children: kindText(c.kind) }),
+						/* @__PURE__ */ jsx("td", {
+							className: "sv-mono",
+							children: /* @__PURE__ */ jsx(OutsideText, {
+								value: c.from ?? "none",
+								max: 80
+							})
+						}),
+						/* @__PURE__ */ jsx("td", {
+							className: "sv-mono",
+							children: /* @__PURE__ */ jsx(OutsideText, {
+								value: c.to ?? "none",
+								max: 80
+							})
+						}),
+						/* @__PURE__ */ jsx("td", { children: c.state ? /* @__PURE__ */ jsx(StateChip, { state: c.state }) : null }),
+						/* @__PURE__ */ jsx("td", { children: material.has(c.id) ? "Yes, material" : quiet.has(c.id) ? "No, kept quiet by a waiver" : "No, not material" })
+					] }, c.id)) })]
+				})
+			})
+		]
+	});
+}
+// src/components/grave-shape.tsx
+var COLOUR = {
+	Possessed: "var(--sv-possessed)",
+	Dead: "var(--sv-dead)",
+	Haunted: "var(--sv-haunted)",
+	Restless: "var(--sv-restless)",
+	Alive: "var(--sv-alive)"
+};
+function GraveShape({ look }) {
+	const stroke = COLOUR[look.state];
+	const common = {
+		fill: "var(--sv-panel2)",
+		stroke,
+		strokeWidth: 2
+	};
+	return /* @__PURE__ */ jsxs("svg", {
+		width: "56",
+		height: "60",
+		viewBox: "0 0 56 60",
+		"aria-hidden": "true",
+		focusable: "false",
+		"data-form": look.form,
+		children: [
+			/* @__PURE__ */ jsx("rect", {
+				x: "4",
+				y: "54",
+				width: "48",
+				height: "4",
+				rx: "2",
+				fill: "var(--sv-line2)"
+			}),
+			look.form === "stone-round" && /* @__PURE__ */ jsx("path", {
+				d: "M14 54V24a14 14 0 0 1 28 0v30Z",
+				...common
+			}),
+			look.form === "stone-tilted" && /* @__PURE__ */ jsx("path", {
+				d: "M16 54l-3-29a14 14 0 0 1 27.6-3.2L44 54Z",
+				...common,
+				transform: "rotate(-6 28 40)"
+			}),
+			look.form === "stone-ghost" && /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsx("path", {
+				d: "M14 54V24a14 14 0 0 1 28 0v30Z",
+				...common
+			}), /* @__PURE__ */ jsx("path", {
+				d: "M22 30c0-6 12-6 12 0v12l-3-2-3 2-3-2-3 2Z",
+				fill: "none",
+				stroke,
+				strokeWidth: "1.6"
+			})] }),
+			look.form === "cross" && /* @__PURE__ */ jsx("path", {
+				d: "M24 54V26h-9v-8h9V8h8v10h9v8h-9v28Z",
+				...common
+			}),
+			look.form === "stone-cracked" && /* @__PURE__ */ jsxs(Fragment, { children: [
+				/* @__PURE__ */ jsx("path", {
+					d: "M14 54V24a14 14 0 0 1 28 0v30Z",
+					...common
+				}),
+				/* @__PURE__ */ jsx("path", {
+					d: "M28 12l-4 10 6 6-5 9 4 8",
+					fill: "none",
+					stroke,
+					strokeWidth: "2",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ jsx("path", {
+					d: "M16 16l-4-8M40 16l4-8",
+					stroke,
+					strokeWidth: "2",
+					strokeLinecap: "round"
+				})
+			] })
+		]
+	});
+}
+// src/components/grave.tsx
+function Grave({ pkg, selected, onSelect }) {
+	const look = lookOf(pkg.state);
+	return /* @__PURE__ */ jsxs("button", {
+		type: "button",
+		className: "sv-grave",
+		"aria-pressed": selected,
+		"aria-label": `${clip(pkg.name, 120).text} ${clip(pkg.version, 40).text}, ${look.label}`,
+		onClick: onSelect,
+		"data-form": look.form,
+		children: [
+			/* @__PURE__ */ jsx(GraveShape, { look }),
+			/* @__PURE__ */ jsx("span", {
+				className: "sv-grave-name",
+				title: clip(pkg.name, 120).text,
+				children: clip(pkg.name, 120).text
+			}),
+			/* @__PURE__ */ jsx("span", {
+				className: "sv-grave-version",
+				children: clip(pkg.version, 40).text
+			}),
+			/* @__PURE__ */ jsx(StateChip, { state: pkg.state })
+		]
+	});
+}
+// src/logic/workspace-view.ts
+function whereText(source, app) {
+	if (app && source === "Crew app") return `Crew app ${app}`;
+	if (app && source === "Kiro Power") return `Kiro Power ${app}`;
+	return source;
+}
+function usedByText(u) {
+	if (u.server === "backend" && u.app) return `backend of Crew app ${u.app}`;
+	return `${u.server} (${whereText(u.source, u.app)})`;
+}
+function workspaceView(target) {
+	return {
+		watched: [...target.packages].sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({
+			name: p.name,
+			version: p.version,
+			versionSource: p.versionSource,
+			state: p.state,
+			usedBy: (p.usedBy ?? []).map(usedByText)
+		})),
+		notNpm: [...target.notNpm ?? []].map((n) => ({
+			server: n.server,
+			launcher: n.launcher,
+			where: whereText(n.source, n.app)
+		})).sort((a, b) => a.where.localeCompare(b.where) || a.server.localeCompare(b.server)),
+		unresolved: target.unresolved ?? []
+	};
+}
+var REGISTRY_TODAY_TEXT = "version looked up today, not the version your last start fetched";
+function versionSourceText(source) {
+	if (source === "registry-today") return REGISTRY_TODAY_TEXT;
+	if (source === "cache") return "from the npx cache";
+	if (source === "lock") return "from the lock file";
+	if (source === "declared") return "pinned in the launch command";
+	return source;
+}
+// src/components/package-drawer.tsx
+function PackageDrawer({ pkg, changes, timeZone, onClose }) {
+	const signals = Object.entries(pkg.signals ?? {}).sort(([a], [b]) => a.localeCompare(b));
+	return /* @__PURE__ */ jsxs("section", {
+		className: "sv-drawer",
+		"aria-label": `Details of ${pkg.name}`,
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "sv-section-head",
+				children: [/* @__PURE__ */ jsxs("h3", {
+					className: "sv-h3",
+					children: [
+						/* @__PURE__ */ jsx(OutsideText, {
+							value: pkg.name,
+							max: 200
+						}),
+						" ",
+						/* @__PURE__ */ jsx("span", {
+							className: "sv-count",
+							children: pkg.version
+						})
+					]
+				}), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: "sv-btn sv-btn-small",
+					onClick: onClose,
+					children: "Close details"
+				})]
+			}),
+			/* @__PURE__ */ jsxs("dl", {
+				className: "sv-kv",
+				children: [
+					/* @__PURE__ */ jsx("dt", { children: "State" }),
+					/* @__PURE__ */ jsxs("dd", { children: [
+						/* @__PURE__ */ jsx(StateChip, { state: pkg.state }),
+						" ",
+						lookOf(pkg.state).meaning
+					] }),
+					/* @__PURE__ */ jsx("dt", { children: "Rule" }),
+					/* @__PURE__ */ jsx("dd", { children: /* @__PURE__ */ jsx(OutsideText, { value: pkg.reason }) }),
+					/* @__PURE__ */ jsx("dt", { children: "Version" }),
+					/* @__PURE__ */ jsxs("dd", { children: [
+						pkg.version,
+						", ",
+						versionSourceText(pkg.versionSource)
+					] }),
+					/* @__PURE__ */ jsx("dt", { children: "Since last round" }),
+					/* @__PURE__ */ jsx("dd", { children: changes.length ? changes.map((c) => `${kindText(c.kind)}${c.from || c.to ? ` (${c.from ?? "none"} to ${c.to ?? "none"})` : ""}`).join(", ") : "No change" })
+				]
+			}),
+			/* @__PURE__ */ jsx("h4", {
+				className: "sv-h3",
+				style: { marginTop: 16 },
+				children: "Signals"
+			}),
+			/* @__PURE__ */ jsx("ul", {
+				className: "sv-list",
+				children: signals.map(([name, s]) => /* @__PURE__ */ jsxs("li", { children: [
+					/* @__PURE__ */ jsx("strong", { children: name }),
+					" ",
+					s.available ? /* @__PURE__ */ jsx("span", {
+						className: "sv-chip",
+						children: "read"
+					}) : /* @__PURE__ */ jsx("span", {
+						className: "sv-chip sv-chip-Restless",
+						children: "unavailable"
+					}),
+					!s.available && s.reason ? /* @__PURE__ */ jsxs("span", {
+						className: "sv-note",
+						children: [" ", /* @__PURE__ */ jsx(OutsideText, {
+							value: s.reason,
+							max: 200
+						})]
+					}) : null,
+					/* @__PURE__ */ jsx("div", {
+						className: "sv-proof",
+						children: /* @__PURE__ */ jsx(SourceTime, {
+							source: s.source,
+							fetchedAt: s.fetchedAt,
+							timeZone
+						})
+					})
+				] }, name))
+			})
+		]
+	});
+}
+// src/components/workspace-panel.tsx
+function WorkspacePanel({ target }) {
+	const view = workspaceView(target);
+	return /* @__PURE__ */ jsxs("div", {
+		className: "sv-two",
+		"aria-label": "What the Workspace target watches",
+		children: [/* @__PURE__ */ jsxs("div", {
+			className: "sv-box",
+			children: [
+				/* @__PURE__ */ jsxs("h3", {
+					className: "sv-box-head",
+					children: ["Watched as npm packages ", /* @__PURE__ */ jsx("span", {
+						className: "sv-count",
+						children: view.watched.length
+					})]
+				}),
+				view.watched.length ? /* @__PURE__ */ jsx("ul", {
+					className: "sv-list",
+					children: view.watched.map((w) => /* @__PURE__ */ jsxs("li", { children: [
+						/* @__PURE__ */ jsxs("div", {
+							className: "sv-entry-top",
+							children: [
+								/* @__PURE__ */ jsx("span", {
+									className: "sv-entry-pkg",
+									children: /* @__PURE__ */ jsx(OutsideText, {
+										value: w.name,
+										max: 200
+									})
+								}),
+								/* @__PURE__ */ jsx("span", {
+									className: "sv-mono",
+									children: w.version
+								}),
+								/* @__PURE__ */ jsx(StateChip, { state: w.state })
+							]
+						}),
+						/* @__PURE__ */ jsxs("div", {
+							className: "sv-note",
+							children: ["Started by ", w.usedBy.length ? w.usedBy.join(", ") : "an unknown server"]
+						}),
+						w.versionSource === "registry-today" ? /* @__PURE__ */ jsx("div", {
+							className: "sv-note",
+							children: REGISTRY_TODAY_TEXT
+						}) : null
+					] }, w.name))
+				}) : /* @__PURE__ */ jsx("p", {
+					className: "sv-note",
+					children: "No MCP server or Crew app on this machine starts through npx or npm exec, so there is nothing to scan here."
+				}),
+				view.unresolved.length ? /* @__PURE__ */ jsxs("p", {
+					className: "sv-note",
+					children: [
+						"Not scanned, no exact version found: ",
+						view.unresolved.map((u) => u.name).join(", "),
+						"."
+					]
+				}) : null
+			]
+		}), /* @__PURE__ */ jsxs("div", {
+			className: "sv-box",
+			children: [/* @__PURE__ */ jsxs("h3", {
+				className: "sv-box-head",
+				children: ["Not an npm package, not scanned ", /* @__PURE__ */ jsx("span", {
+					className: "sv-count",
+					children: view.notNpm.length
+				})]
+			}), view.notNpm.length ? /* @__PURE__ */ jsx("div", {
+				className: "sv-table-wrap",
+				children: /* @__PURE__ */ jsxs("table", {
+					className: "sv-table",
+					children: [/* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsxs("tr", { children: [
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: "Server"
+						}),
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: "Started with"
+						}),
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: "Found in"
+						})
+					] }) }), /* @__PURE__ */ jsx("tbody", { children: view.notNpm.map((n) => /* @__PURE__ */ jsxs("tr", { children: [
+						/* @__PURE__ */ jsx("td", { children: /* @__PURE__ */ jsx(OutsideText, {
+							value: n.server,
+							max: 80
+						}) }),
+						/* @__PURE__ */ jsx("td", {
+							className: "sv-mono",
+							children: n.launcher
+						}),
+						/* @__PURE__ */ jsx("td", { children: n.where })
+					] }, `${n.where}/${n.server}`)) })]
+				})
+			}) : /* @__PURE__ */ jsx("p", {
+				className: "sv-note",
+				children: "Every server found starts through npm."
+			})]
+		})]
+	});
+}
+// src/components/graves-section.tsx
+function GravesSection({ targets, changes, demo, timeZone, olderShown = false }) {
+	const [tab, setTab] = useState(0);
+	const [selected, setSelected] = useState(null);
+	const target = targets[Math.min(tab, targets.length - 1)];
+	const sorted = target ? [...target.packages].sort((a, b) => STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state) || a.name.localeCompare(b.name)) : [];
+	const pkg = sorted.find((p) => p.name === selected) ?? null;
+	return /* @__PURE__ */ jsxs("section", {
+		className: "sv-section",
+		"aria-labelledby": "sv-graves",
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "sv-section-head",
+				children: [/* @__PURE__ */ jsx("h2", {
+					className: "sv-h2",
+					id: "sv-graves",
+					children: "The graves"
+				}), demo ? /* @__PURE__ */ jsx(DemoTag, {}) : null]
+			}),
+			olderShown ? /* @__PURE__ */ jsx("p", {
+				className: "sv-note",
+				children: "This shows the latest round, not the earlier night picked above."
+			}) : null,
+			!targets.length ? /* @__PURE__ */ jsx("div", {
+				className: "sv-empty",
+				children: /* @__PURE__ */ jsx("p", { children: "No graves yet. Nothing has been scanned, so the churchyard is empty." })
+			}) : /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsx("div", {
+				className: "sv-tabs",
+				role: "tablist",
+				"aria-label": "Targets",
+				children: targets.map((t, i) => /* @__PURE__ */ jsxs("button", {
+					type: "button",
+					role: "tab",
+					id: `sv-tab-${t.id}`,
+					"aria-selected": i === tab,
+					"aria-controls": "sv-tabpanel",
+					tabIndex: i === tab ? 0 : -1,
+					onKeyDown: (e) => {
+						const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+						if (!step) return;
+						e.preventDefault();
+						const next = (i + step + targets.length) % targets.length;
+						setTab(next);
+						setSelected(null);
+						document.getElementById(`sv-tab-${targets[next].id}`)?.focus();
+					},
+					className: "sv-tab",
+					onClick: () => {
+						setTab(i);
+						setSelected(null);
+					},
+					children: [
+						t.kind === "workspace" ? "Workspace" : t.label,
+						" ",
+						/* @__PURE__ */ jsx("span", {
+							className: "sv-count",
+							children: t.status === "ok" ? t.packages.length : "unavailable"
+						})
+					]
+				}, t.id))
+			}), /* @__PURE__ */ jsx("div", {
+				role: "tabpanel",
+				id: "sv-tabpanel",
+				"aria-labelledby": target ? `sv-tab-${target.id}` : void 0,
+				children: target.status !== "ok" ? /* @__PURE__ */ jsx("div", {
+					className: "sv-empty",
+					children: /* @__PURE__ */ jsxs("p", { children: [
+						"This target could not be read in the last round. It is shown as unavailable, not as fine. Reason: ",
+						target.reason ?? "unknown",
+						"."
+					] })
+				}) : /* @__PURE__ */ jsxs(Fragment, { children: [
+					target.kind === "workspace" ? /* @__PURE__ */ jsx(WorkspacePanel, { target }) : null,
+					sorted.length ? /* @__PURE__ */ jsx("div", {
+						className: "sv-graves",
+						style: { marginTop: target.kind === "workspace" ? 16 : 0 },
+						children: sorted.map((p) => /* @__PURE__ */ jsx(Grave, {
+							pkg: p,
+							selected: p.name === selected,
+							onSelect: () => setSelected(p.name === selected ? null : p.name)
+						}, p.name))
+					}) : target.kind === "workspace" ? null : /* @__PURE__ */ jsx("div", {
+						className: "sv-empty",
+						children: /* @__PURE__ */ jsx("p", { children: "This repository has no npm dependencies to watch." })
+					}),
+					pkg ? /* @__PURE__ */ jsx(PackageDrawer, {
+						pkg,
+						changes: changes.filter((c) => c.target === target.id && c.package === pkg.name),
+						timeZone,
+						onClose: () => setSelected(null)
+					}) : null
+				] })
+			})] })
+		]
+	});
+}
+// src/components/night-log-section.tsx
+function NightLogSection({ entries, nights, demo, timeZone }) {
+	const newest = [...entries].reverse().slice(0, 60);
+	const missed = nights.filter((n) => n.missed).map((n) => n.night);
+	return /* @__PURE__ */ jsxs("section", {
+		className: "sv-section",
+		"aria-labelledby": "sv-log",
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "sv-section-head",
+				children: [/* @__PURE__ */ jsx("h2", {
+					className: "sv-h2",
+					id: "sv-log",
+					children: "Night log"
+				}), demo ? /* @__PURE__ */ jsx(DemoTag, {}) : null]
+			}),
+			missed.length ? /* @__PURE__ */ jsxs("p", {
+				className: "sv-note",
+				children: [
+					"Missed nights, with no round at all: ",
+					missed.join(", "),
+					"."
+				]
+			}) : null,
+			!newest.length ? /* @__PURE__ */ jsx("div", {
+				className: "sv-empty",
+				children: /* @__PURE__ */ jsx("p", { children: "The night log is blank. The night has not happened yet." })
+			}) : /* @__PURE__ */ jsx("ul", {
+				className: "sv-list sv-log",
+				children: newest.map((e, i) => /* @__PURE__ */ jsxs("li", {
+					className: e.level === "info" ? void 0 : `sv-level-${e.level}`,
+					children: [
+						/* @__PURE__ */ jsx(Icon, { name: e.level === "error" ? "TriangleAlert" : e.level === "warn" ? "TriangleAlert" : "Info" }),
+						/* @__PURE__ */ jsx("time", {
+							dateTime: e.at,
+							children: formatTime(e.at, timeZone)
+						}),
+						/* @__PURE__ */ jsxs("span", { children: [e.level === "info" ? null : /* @__PURE__ */ jsx("strong", { children: e.level === "error" ? "Error: " : "Warning: " }), /* @__PURE__ */ jsx(OutsideText, {
+							value: e.text,
+							max: 400
+						})] })
+					]
+				}, `${e.at}-${i}`))
+			})
+		]
+	});
+}
+// src/components/replay-view.tsx
+var RECONSTRUCTED = "Reconstructed from public reports. Not a live scan.";
+function ReplayView({ file, onClose }) {
+	const [step, setStep] = useState(0);
+	const r = file.replay;
+	const s = r.steps[step];
+	return /* @__PURE__ */ jsxs("article", {
+		className: "sv-box",
+		"aria-label": r.title,
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "sv-section-head",
+				children: [/* @__PURE__ */ jsx("h3", {
+					className: "sv-h3",
+					children: r.title
+				}), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: "sv-btn sv-btn-small",
+					onClick: onClose,
+					children: "Close the replay"
+				})]
+			}),
+			/* @__PURE__ */ jsx("p", {
+				className: "sv-meta",
+				children: RECONSTRUCTED
+			}),
+			/* @__PURE__ */ jsx("p", { children: /* @__PURE__ */ jsx(OutsideText, {
+				value: r.summary,
+				max: 2e3
+			}) }),
+			s ? /* @__PURE__ */ jsxs("div", {
+				className: "sv-step",
+				"aria-live": "polite",
+				children: [
+					/* @__PURE__ */ jsxs("p", {
+						className: "sv-meta",
+						children: [
+							"Step ",
+							step + 1,
+							" of ",
+							r.steps.length
+						]
+					}),
+					/* @__PURE__ */ jsx("h4", {
+						className: "sv-h3",
+						children: s.title
+					}),
+					/* @__PURE__ */ jsxs("p", { children: [/* @__PURE__ */ jsx("strong", { children: "What happened. " }), /* @__PURE__ */ jsx(OutsideText, {
+						value: s.happened,
+						max: 2e3
+					})] }),
+					/* @__PURE__ */ jsxs("p", { children: [/* @__PURE__ */ jsx("strong", { children: "What Sexton shows. " }), /* @__PURE__ */ jsx(OutsideText, {
+						value: s.shows,
+						max: 2e3
+					})] }),
+					/* @__PURE__ */ jsxs("div", {
+						className: "sv-step-nav",
+						children: [/* @__PURE__ */ jsx("button", {
+							type: "button",
+							className: "sv-btn sv-btn-small",
+							disabled: step === 0,
+							onClick: () => setStep(step - 1),
+							children: "Previous step"
+						}), /* @__PURE__ */ jsx("button", {
+							type: "button",
+							className: "sv-btn sv-btn-small",
+							disabled: step === r.steps.length - 1,
+							onClick: () => setStep(step + 1),
+							children: "Next step"
+						})]
+					})
+				]
+			}) : null,
+			/* @__PURE__ */ jsxs("p", {
+				style: { marginTop: 12 },
+				children: [/* @__PURE__ */ jsx("strong", { children: "Why it matters. " }), /* @__PURE__ */ jsx(OutsideText, {
+					value: r.why,
+					max: 2e3
+				})]
+			}),
+			/* @__PURE__ */ jsx("h4", {
+				className: "sv-h3",
+				children: "Sources"
+			}),
+			/* @__PURE__ */ jsx("ul", { children: r.sources.map((src) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx("a", {
+				href: src.url,
+				target: "_blank",
+				rel: "noreferrer noopener",
+				children: /* @__PURE__ */ jsx(OutsideText, {
+					value: src.label,
+					max: 200
+				})
+			}) }, src.url)) })
+		]
+	});
+}
+// src/components/replays-section.tsx
+function ReplaysSection({ replays, load }) {
+	const [open, setOpen] = useState(null);
+	const [problem, setProblem] = useState(null);
+	return /* @__PURE__ */ jsxs("section", {
+		className: "sv-section",
+		"aria-labelledby": "sv-replays",
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "sv-section-head",
+				children: [/* @__PURE__ */ jsx("h2", {
+					className: "sv-h2",
+					id: "sv-replays",
+					children: "Replays"
+				}), /* @__PURE__ */ jsx("p", {
+					className: "sv-meta",
+					children: RECONSTRUCTED
+				})]
+			}),
+			open ? /* @__PURE__ */ jsx(ReplayView, {
+				file: open,
+				onClose: () => setOpen(null)
+			}) : /* @__PURE__ */ jsx("div", {
+				className: "sv-replays",
+				children: replays.map((r) => /* @__PURE__ */ jsxs("div", {
+					className: "sv-box",
+					children: [
+						/* @__PURE__ */ jsx("h3", {
+							className: "sv-h3",
+							children: r.title
+						}),
+						/* @__PURE__ */ jsx("p", {
+							className: "sv-note",
+							children: "Told step by step from Sexton's own replay file."
+						}),
+						/* @__PURE__ */ jsxs("button", {
+							type: "button",
+							className: "sv-btn sv-btn-small",
+							onClick: async () => {
+								setProblem(null);
+								try {
+									setOpen(await load(r.slug));
+								} catch {
+									setProblem("The replay file could not be read.");
+								}
+							},
+							children: [
+								"Open the ",
+								r.slug,
+								" replay"
+							]
+						})
+					]
+				}, r.slug))
+			}),
+			problem ? /* @__PURE__ */ jsx("p", {
+				className: "sv-level-error",
+				children: problem
+			}) : null
+		]
+	});
+}
+// src/components/settings-section.tsx
+function lines(text) {
+	return text.split("\n").map((l) => l.trim()).filter(Boolean);
+}
+var SettingsSection = forwardRef(function SettingsSection({ config, onSave }, headingRef) {
+	const [repos, setRepos] = useState(config.repositories.join("\n"));
+	const [folders, setFolders] = useState(config.workspaceFolders.join("\n"));
+	const [workspace, setWorkspace] = useState(config.workspaceTarget);
+	const [demo, setDemo] = useState(config.demoMode);
+	const [hour, setHour] = useState(config.hour);
+	const [zone, setZone] = useState(config.timezone);
+	const [command, setCommand] = useState(config.sexton.command);
+	const [errors, setErrors] = useState([]);
+	const [saved, setSaved] = useState(false);
+	const [busy, setBusy] = useState(false);
+	useEffect(() => {
+		setRepos(config.repositories.join("\n"));
+		setFolders(config.workspaceFolders.join("\n"));
+		setWorkspace(config.workspaceTarget);
+		setDemo(config.demoMode);
+		setHour(config.hour);
+		setZone(config.timezone);
+		setCommand(config.sexton.command);
+	}, [config]);
+	return /* @__PURE__ */ jsxs("section", {
+		className: "sv-section",
+		"aria-labelledby": "sv-settings",
+		children: [/* @__PURE__ */ jsxs("div", {
+			className: "sv-section-head",
+			children: [/* @__PURE__ */ jsx("h2", {
+				className: "sv-h2",
+				id: "sv-settings",
+				ref: headingRef,
+				tabIndex: -1,
+				children: "Settings"
+			}), /* @__PURE__ */ jsx("p", {
+				className: "sv-meta",
+				children: "No token or password belongs here."
+			})]
+		}), /* @__PURE__ */ jsxs("form", {
+			className: "sv-form",
+			onSubmit: async (event) => {
+				event.preventDefault();
+				setBusy(true);
+				setSaved(false);
+				const problems = await onSave({
+					demoMode: demo,
+					repositories: lines(repos),
+					workspaceTarget: workspace,
+					workspaceFolders: lines(folders),
+					hour,
+					timezone: zone.trim(),
+					sexton: { command: command.trim() }
+				});
+				setBusy(false);
+				setErrors(problems ?? []);
+				setSaved(!problems || !problems.length);
+			},
+			children: [
+				/* @__PURE__ */ jsxs("div", {
+					className: "sv-field sv-check",
+					children: [/* @__PURE__ */ jsx("input", {
+						id: "sv-demo",
+						type: "checkbox",
+						checked: demo,
+						onChange: (e) => setDemo(e.target.checked)
+					}), /* @__PURE__ */ jsx("label", {
+						htmlFor: "sv-demo",
+						children: "Demo mode (seeded data, no network call, no model call)"
+					})]
+				}),
+				/* @__PURE__ */ jsxs("div", {
+					className: "sv-field sv-check",
+					children: [/* @__PURE__ */ jsx("input", {
+						id: "sv-ws",
+						type: "checkbox",
+						checked: workspace,
+						onChange: (e) => setWorkspace(e.target.checked)
+					}), /* @__PURE__ */ jsx("label", {
+						htmlFor: "sv-ws",
+						children: "Watch the Workspace target (npm packages behind MCP servers and Crew apps)"
+					})]
+				}),
+				/* @__PURE__ */ jsxs("div", {
+					className: "sv-field",
+					children: [/* @__PURE__ */ jsx("label", {
+						htmlFor: "sv-repos",
+						children: "GitHub repositories, one address per line (at most 20)"
+					}), /* @__PURE__ */ jsx("textarea", {
+						id: "sv-repos",
+						value: repos,
+						onChange: (e) => setRepos(e.target.value),
+						placeholder: "https://github.com/owner/name",
+						spellCheck: false
+					})]
+				}),
+				/* @__PURE__ */ jsxs("div", {
+					className: "sv-field",
+					children: [/* @__PURE__ */ jsx("label", {
+						htmlFor: "sv-folders",
+						children: "Workspace folders with their own MCP file, one path per line"
+					}), /* @__PURE__ */ jsx("textarea", {
+						id: "sv-folders",
+						value: folders,
+						onChange: (e) => setFolders(e.target.value),
+						spellCheck: false
+					})]
+				}),
+				/* @__PURE__ */ jsxs("div", {
+					className: "sv-field",
+					children: [/* @__PURE__ */ jsx("label", {
+						htmlFor: "sv-hour",
+						children: "Morning rounds at"
+					}), /* @__PURE__ */ jsx("select", {
+						id: "sv-hour",
+						value: hour,
+						onChange: (e) => setHour(Number(e.target.value)),
+						children: Array.from({ length: 24 }, (_, h) => /* @__PURE__ */ jsxs("option", {
+							value: h,
+							children: [String(h).padStart(2, "0"), ":00"]
+						}, h))
+					})]
+				}),
+				/* @__PURE__ */ jsxs("div", {
+					className: "sv-field",
+					children: [/* @__PURE__ */ jsx("label", {
+						htmlFor: "sv-zone",
+						children: "Time zone"
+					}), /* @__PURE__ */ jsx("input", {
+						id: "sv-zone",
+						value: zone,
+						onChange: (e) => setZone(e.target.value),
+						spellCheck: false
+					})]
+				}),
+				/* @__PURE__ */ jsxs("div", {
+					className: "sv-field",
+					style: { gridColumn: "1 / -1" },
+					children: [/* @__PURE__ */ jsx("label", {
+						htmlFor: "sv-cmd",
+						children: "Sexton command"
+					}), /* @__PURE__ */ jsx("input", {
+						id: "sv-cmd",
+						value: command,
+						onChange: (e) => setCommand(e.target.value),
+						spellCheck: false
+					})]
+				}),
+				/* @__PURE__ */ jsxs("div", {
+					style: {
+						gridColumn: "1 / -1",
+						display: "flex",
+						gap: 12,
+						alignItems: "center",
+						flexWrap: "wrap"
+					},
+					children: [/* @__PURE__ */ jsx("button", {
+						type: "submit",
+						className: "sv-btn",
+						disabled: busy,
+						children: busy ? "Saving" : "Save settings"
+					}), /* @__PURE__ */ jsx("span", {
+						role: "status",
+						className: "sv-note",
+						children: saved ? "Saved." : ""
+					})]
+				}),
+				errors.length ? /* @__PURE__ */ jsx("ul", {
+					className: "sv-errors",
+					style: { gridColumn: "1 / -1" },
+					role: "alert",
+					children: errors.map((e, i) => /* @__PURE__ */ jsx("li", { children: e }, i))
+				}) : null
+			]
+		})]
+	});
+});
+// src/components/vigil-page.tsx
+var REFRESH_MS = 5e3;
+function VigilPage({ api, now = () => /* @__PURE__ */ new Date() }) {
+	const [doc, setDoc] = useState(null);
+	const [problem, setProblem] = useState(null);
+	const [busy, setBusy] = useState(false);
+	const [runNote, setRunNote] = useState(null);
+	const [demoRound, setDemoRound] = useState(null);
+	const [picked, setPicked] = useState(null);
+	const briefHeading = useRef(null);
+	const settingsHeading = useRef(null);
+	const waitingFor = useRef(void 0);
+	const load = useCallback(async () => {
+		try {
+			const next = await api.state();
+			setDoc(next);
+			setProblem(null);
+			return next;
+		} catch (err) {
+			setProblem(err instanceof ApiError ? err.message : "The Writer could not be reached. Is the app enabled?");
+			return null;
+		}
+	}, [api]);
+	useEffect(() => {
+		load();
+	}, [load]);
+	useEffect(() => {
+		const waitingOnGateway = typeof doc?.requested === "object" && !!doc.requested.reason;
+		if (!doc || doc.demo || waitingOnGateway || !doc.running && !doc.requested && waitingFor.current === void 0) return;
+		const timer = setTimeout(async () => {
+			const next = await load();
+			const latest = next?.history?.[0]?.id ?? null;
+			if (next && !next.running && !next.requested && waitingFor.current !== void 0 && latest !== waitingFor.current) {
+				waitingFor.current = void 0;
+				setRunNote(null);
+				setPicked(null);
+				briefHeading.current?.focus();
+			}
+		}, REFRESH_MS);
+		return () => clearTimeout(timer);
+	}, [doc, load]);
+	const tz = doc?.config.timezone ?? "UTC";
+	const history = doc?.history ?? [];
+	const nights = useMemo(() => doc && !doc.demo ? nightRows(history, now(), tz, doc.config.hour) : [], [
+		doc,
+		history,
+		tz,
+		now
+	]);
+	const firstNight = !doc?.demo && (history.length <= 1 || doc?.brief?.kind === "first-look");
+	const stale = doc && !doc.demo ? staleNotice(history, now()) : null;
+	const run = runView({
+		demo: !!doc?.demo,
+		running: doc?.running,
+		requested: doc?.requested,
+		busy,
+		timeZone: tz
+	});
+	const lastFailed = !doc?.demo && doc?.round?.status === "failed";
+	const failLine = lastFailed ? [...doc?.nightlog ?? []].reverse().find((e) => e.level === "error" && e.roundId === doc?.round?.id)?.text : null;
+	async function pressRun() {
+		setBusy(true);
+		setRunNote(null);
+		try {
+			const res = await api.requestRounds();
+			if (res.demo && res.round) {
+				setDemoRound(res.round);
+				briefHeading.current?.focus();
+			} else {
+				waitingFor.current = doc?.history?.[0]?.id ?? null;
+				setRunNote(res.started ? "The rounds were started. The new Brief appears here when they end." : res.reason ?? "The rounds were asked for.");
+				await load();
+			}
+		} catch (err) {
+			setRunNote(err instanceof ApiError ? err.message : "The rounds could not be asked for.");
+		} finally {
+			setBusy(false);
+		}
+	}
+	async function save(update) {
+		try {
+			await api.saveConfig(update);
+			setDemoRound(null);
+			setPicked(null);
+			await load();
+			return null;
+		} catch (err) {
+			return err instanceof ApiError && err.errors.length ? err.errors : [err instanceof Error ? err.message : "The settings could not be saved."];
+		}
+	}
+	const shownBrief = picked?.brief ?? doc?.brief ?? null;
+	const focusSettings = () => settingsHeading.current?.focus();
+	return /* @__PURE__ */ jsxs("div", {
+		className: "sv-root",
+		children: [
+			/* @__PURE__ */ jsx("style", { children: PALETTE_CSS + STYLES }),
+			/* @__PURE__ */ jsxs("header", {
+				className: "sv-hero",
+				children: [/* @__PURE__ */ jsx("div", {
+					className: "sv-moon",
+					"aria-hidden": "true"
+				}), /* @__PURE__ */ jsxs("div", {
+					className: "sv-hero-row",
+					children: [/* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("h1", {
+						className: "sv-title",
+						children: "Sexton Vigil"
+					}), /* @__PURE__ */ jsx("p", {
+						className: "sv-sub",
+						children: "A night watch over the npm packages your repositories and your agents run."
+					})] }), /* @__PURE__ */ jsxs("div", {
+						className: "sv-run",
+						children: [/* @__PURE__ */ jsxs("button", {
+							type: "button",
+							className: "sv-btn sv-btn-primary",
+							disabled: run.disabled || !doc || !!doc.configProblem,
+							onClick: pressRun,
+							children: [/* @__PURE__ */ jsx(Icon, { name: run.disabled ? "Clock" : "Play" }), run.label]
+						}), /* @__PURE__ */ jsx("span", {
+							className: "sv-run-status",
+							role: "status",
+							children: runNote ?? run.status ?? ""
+						})]
+					})]
+				})]
+			}),
+			problem ? /* @__PURE__ */ jsxs("div", {
+				className: "sv-banner sv-banner-error",
+				role: "alert",
+				children: [/* @__PURE__ */ jsx("p", { children: problem }), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: "sv-btn sv-btn-small",
+					onClick: () => void load(),
+					children: "Try again"
+				})]
+			}) : null,
+			doc?.demo ? /* @__PURE__ */ jsxs("div", {
+				className: "sv-banner sv-banner-demo",
+				children: [/* @__PURE__ */ jsxs("p", { children: [/* @__PURE__ */ jsx("strong", { children: "Demo data." }), " Everything below is seeded. Nothing here is live, and nothing leaves this machine."] }), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: "sv-btn sv-btn-small",
+					onClick: focusSettings,
+					children: "Go to the settings to leave Demo mode"
+				})]
+			}) : null,
+			doc?.configProblem ? /* @__PURE__ */ jsxs("div", {
+				className: "sv-banner sv-banner-error",
+				role: "alert",
+				children: [/* @__PURE__ */ jsxs("p", { children: ["The settings could not be read: ", doc.configProblem.join(" ")] }), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: "sv-btn sv-btn-small",
+					onClick: focusSettings,
+					children: "Go to the settings and save them again"
+				})]
+			}) : null,
+			stale ? /* @__PURE__ */ jsxs("div", {
+				className: "sv-banner sv-banner-warn",
+				role: "status",
+				children: [/* @__PURE__ */ jsx("p", { children: stale }), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: "sv-btn sv-btn-small",
+					onClick: pressRun,
+					disabled: run.disabled,
+					children: run.label
+				})]
+			}) : null,
+			lastFailed ? /* @__PURE__ */ jsxs("div", {
+				className: "sv-banner sv-banner-error",
+				role: "alert",
+				children: [/* @__PURE__ */ jsxs("p", { children: [
+					/* @__PURE__ */ jsx("strong", { children: "The last round failed." }),
+					" ",
+					failLine ?? "The night log has the reason.",
+					" Check the Sexton command in the settings, then run the rounds again."
+				] }), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: "sv-btn sv-btn-small",
+					onClick: pressRun,
+					disabled: run.disabled,
+					children: run.label
+				})]
+			}) : null,
+			doc && !doc.demo && doc.next && !doc.history?.length ? /* @__PURE__ */ jsxs("div", {
+				className: "sv-banner sv-banner-warn",
+				children: [/* @__PURE__ */ jsx("p", { children: doc.next }), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: "sv-btn sv-btn-small",
+					onClick: doc.next.startsWith("Run") ? pressRun : focusSettings,
+					children: doc.next.startsWith("Run") ? run.label : "Go to the settings"
+				})]
+			}) : null,
+			demoRound ? /* @__PURE__ */ jsxs("section", {
+				className: "sv-section",
+				"aria-labelledby": "sv-demo-round",
+				children: [
+					/* @__PURE__ */ jsxs("div", {
+						className: "sv-section-head",
+						children: [/* @__PURE__ */ jsx("h2", {
+							className: "sv-h2",
+							id: "sv-demo-round",
+							children: "A seeded round"
+						}), /* @__PURE__ */ jsx("span", {
+							className: "sv-demo-tag",
+							children: "Demo data"
+						})]
+					}),
+					/* @__PURE__ */ jsx("ol", { children: demoRound.steps.map((s, i) => /* @__PURE__ */ jsxs("li", { children: [
+						/* @__PURE__ */ jsx("time", { children: s.at }),
+						" ",
+						s.text
+					] }, i)) }),
+					/* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: "sv-btn sv-btn-small",
+						onClick: () => setDemoRound(null),
+						children: "Close the seeded round"
+					})
+				]
+			}) : null,
+			doc ? /* @__PURE__ */ jsxs(Fragment, { children: [
+				/* @__PURE__ */ jsx(BriefSection, {
+					ref: briefHeading,
+					brief: shownBrief,
+					demo: doc.demo,
+					timeZone: tz,
+					nights,
+					shownRound: picked?.round.id ?? history[0]?.id ?? null,
+					onPickRound: async (round) => {
+						if (round.id === history[0]?.id) {
+							setPicked(null);
+							return;
+						}
+						try {
+							const res = await api.roundBrief(round.id);
+							setPicked({
+								round,
+								brief: res.brief
+							});
+						} catch {
+							setPicked(null);
+						}
+					},
+					emptyAction: doc.demo ? null : {
+						label: run.label,
+						onPress: pressRun
+					}
+				}),
+				/* @__PURE__ */ jsx(ChangesSection, {
+					doc: doc.changes ?? { changes: [] },
+					targets: doc.targets ?? [],
+					demo: doc.demo,
+					firstNight,
+					olderShown: !!picked
+				}),
+				/* @__PURE__ */ jsx(GravesSection, {
+					targets: doc.targets ?? [],
+					changes: doc.changes?.changes ?? [],
+					demo: doc.demo,
+					timeZone: tz,
+					olderShown: !!picked
+				}),
+				/* @__PURE__ */ jsx(NightLogSection, {
+					entries: doc.nightlog ?? [],
+					nights,
+					demo: doc.demo,
+					timeZone: tz
+				}),
+				/* @__PURE__ */ jsx(ReplaysSection, {
+					replays: doc.replays ?? [],
+					load: api.replay
+				}),
+				/* @__PURE__ */ jsx(SettingsSection, {
+					ref: settingsHeading,
+					config: doc.config,
+					onSave: save
+				})
+			] }) : !problem ? /* @__PURE__ */ jsx("p", {
+				className: "sv-note",
+				role: "status",
+				children: "Reading the night log."
+			}) : null
+		]
+	});
+}
+// src/index.tsx
+function SextonVigilPage() {
+	const transport = useTransport();
+	const api = useMemo(() => createApi(transport), [transport]);
+	return /* @__PURE__ */ jsx(VigilPage, { api });
+}
+export { SextonVigilPage as default };

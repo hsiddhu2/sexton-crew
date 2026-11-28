@@ -343,7 +343,7 @@ test("round 10 is later than round 9 in retention, state and routes", async () =
   fs.writeFileSync(path.join(data, "config", "config.json"), JSON.stringify({ demoMode: false, workspaceTarget: true }));
   const state = await stateDocument(ctx);
   assert.equal(state.round.id, "2026-11-20-10");
-  assert.equal(state.changes[0].marker, 10);
+  assert.equal(state.changes.changes[0].marker, 10);
   const old = ctxFor(data, { now: () => Date.parse("2027-06-01T00:00:00Z") });
   assert.deepEqual(await retention(old), ["2026-11-20-9"]);
   assert.ok(fs.existsSync(path.join(data, "snapshots", "snapshot-2026-11-20-10.json")));

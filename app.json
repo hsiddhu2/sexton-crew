@@ -11,7 +11,7 @@
     "storage": true,
     "api": [
       "/apps/sexton-vigil/api",
-      "/api/crons"
+      "/apps/sexton-vigil/api/*"
     ]
   },
   "dependencies": {
@@ -58,5 +58,15 @@
   ],
   "skills": [
     "skills/sexton-vigil-judging"
-  ]
+  ],
+  "ui": {
+    "entry": "dist/index.mjs",
+    "pages": [
+      {
+        "route": "/apps/sexton-vigil",
+        "label": "Sexton Vigil",
+        "icon": "Moon"
+      }
+    ]
+  }
 }

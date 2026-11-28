@@ -50,13 +50,14 @@ Every task names the requirements it implements and its tier. Property tests car
   - Property test P16.
   - _Requirements: 6.4, 7.5, 9.6, 9.7_
 
-- [ ] 9. The page, part one: layout, Brief, changes, Night log, config (Tier 1)
+- [x] 9. The page, part one: layout, Brief, changes, Night log, config (Tier 1)
   - `ui-src/` with palette variables, sections in the order of R10.2, the grave component with form, label and icon, drawer for a package, empty and failure cards with their next-step buttons, config form, reduced-motion handling, 360 px and 960 px layouts, text rendering of Outside text.
   - Tests: Testing Library, axe-core, fast-check P14. Build with Vite to `ui/dist/index.mjs` and commit it. A test fails if the committed bundle is older than `ui-src/`.
   - _Requirements: 3.6, 9.1 to 9.4, 10.1 to 10.9, 14.3_
 
 - [ ] 10. The page, part two: run button, missed Rounds, Replays (Tier 1)
   - Run button with its states (R11), stale-age banner and "missed" Nights (R13.3, R13.4), Replay view built from the replay files (R12), property test P13.
+  - The Writer starts the job through the gateway with its app token (design F23). The page calls only the Writer.
   - Acceptance on a real gateway: the button starts a manual Round and the Brief appears.
   - _Requirements: 11.1 to 11.5, 12.2 to 12.5, 13.1 to 13.5_
 

@@ -787,22 +787,98 @@ export async function stateDocument(ctx) {
   const changesFile = await latestFile(ctx, "changes-");
   const snapshot = snapFile ? await readJson(ctx.fsp, snapFile) : null;
   const nothingToWatch = config.repositories.length === 0 && !config.workspaceTarget;
+  const changes = changesFile ? await readJson(ctx.fsp, changesFile) : null;
   return {
     ...base,
+    replays: (await loadReplayTitles(ctx)),
     demo: false,
     targets: snapshot ? snapshot.targets : [],
     round: snapshot ? snapshot.round : null,
-    changes: changesFile ? (await readJson(ctx.fsp, changesFile)).changes : [],
+    changes: changes ? changes : { changes: [], material: [], keptQuiet: [] },
     brief: briefFile ? await readJson(ctx.fsp, briefFile) : null,
     nightlog: await readNightlog(ctx),
+    history: await roundHistory(ctx),
+    running: await runningRound(ctx),
+    requested: await readJson(ctx.fsp, path.join(ctx.lay.runtime, "request.json"), false).catch(() => true),
     next: nothingToWatch ? "Add a repository to watch or turn on the Workspace target." : snapshot ? null : "Run tonight's rounds now.",
   };
+}
+
+async function loadReplayTitles(ctx) {
+  const out = [];
+  for (const slug of ["axios", "keyv"]) {
+    try {
+      out.push({ slug, title: (await readJson(ctx.fsp, path.join(ctx.seedDir, "replay", `${slug}.json`))).replay.title });
+    } catch {
+      // A missing replay file is left out of the list.
+    }
+  }
+  return out;
+}
+
+// The last rounds and the Brief of each, newest first, for the page's list of earlier nights. Requirement 9.4.
+export async function roundHistory(ctx, limit = 30) {
+  const names = (await listDir(ctx.fsp, ctx.lay.snapshots)).filter((n) => n.startsWith("snapshot-") && n.endsWith(".json") && BATCH_ID.test(idOfFile(n, "snapshot-")));
+  names.sort((a, b) => compareIds(idOfFile(b, "snapshot-"), idOfFile(a, "snapshot-")));
+  const out = [];
+  for (const name of names.slice(0, limit)) {
+    const id = idOfFile(name, "snapshot-");
+    let snap;
+    try {
+      snap = await readJson(ctx.fsp, path.join(ctx.lay.snapshots, name));
+    } catch {
+      continue;
+    }
+    let brief = null;
+    try {
+      brief = await readJson(ctx.fsp, path.join(ctx.lay.snapshots, `brief-${id}.json`));
+    } catch {
+      brief = null;
+    }
+    const verdicts = { alarm: 0, watch: 0, ignore: 0, "not-judged": 0 };
+    for (const entry of (brief && brief.entries) || []) if (entry.verdict in verdicts) verdicts[entry.verdict] += 1;
+    out.push({
+      id,
+      night: snap.night,
+      trigger: snap.round && snap.round.trigger,
+      status: snap.round && snap.round.status,
+      endedAt: snap.round && snap.round.endedAt,
+      lateMinutes: (snap.round && snap.round.lateMinutes) || 0,
+      brief: brief ? { kind: brief.kind || "quiet", verdicts } : null,
+    });
+  }
+  return out;
+}
+
+async function runningRound(ctx) {
+  try {
+    const held = await readJson(ctx.fsp, path.join(ctx.lay.runtime, "round.lock"));
+    const startedAt = Number(held.startedAt) * 1000;
+    if (!Number.isFinite(startedAt) || ctx.now() - startedAt > 40 * 60 * 1000) return null;
+    return { startedAt: new Date(startedAt).toISOString() };
+  } catch {
+    return null;
+  }
 }
 
 const JSON_TYPE = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 
 function reply(status, body) {
   return { status, headers: JSON_TYPE, body: JSON.stringify(body) };
+}
+
+// The gateway signs every request it forwards: X-KiroCrew-Proxy: <ts>:<hmac_sha256(secret, "<ts>:<method>:<target>:<sha256(body)>")>.
+// The secret arrives in KIROCREW_PROXY_SECRET. Any other local process cannot sign. Design F22.
+export function verifyProxy(header, { method, target, body, secret, now }) {
+  if (!secret || typeof header !== "string" || header.length > 200) return false;
+  const at = header.indexOf(":");
+  if (at < 1) return false;
+  const ts = header.slice(0, at);
+  const sig = header.slice(at + 1);
+  if (!/^\d{1,12}$/.test(ts) || !/^[0-9a-f]{64}$/.test(sig)) return false;
+  if (Math.abs(now / 1000 - Number(ts)) > 60) return false;
+  const expected = crypto.createHmac("sha256", secret).update(`${ts}:${method}:${target}:${sha256(body)}`).digest("hex");
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig));
 }
 
 export function checkRequest({ method, headers }, gatewayOrigin) {
@@ -822,7 +898,11 @@ export async function handle(ctx, req) {
   const url = new URL(req.url, "http://127.0.0.1");
   let route = url.pathname.replace(/^\/api\//, "/").replace(/\/+$/, "") || "/";
   const method = req.method;
-  if (route === "/health") return reply(200, { status: "ok" });
+  if (route === "/health") return reply(200, { status: "ok", signedRequests: !!ctx.proxySecret, gateway: !!ctx.gateway });
+  if (ctx.proxySecret) {
+    const signed = verifyProxy(req.headers["x-kirocrew-proxy"], { method, target: req.url, body: req.rawBody ?? Buffer.from(req.body || ""), secret: ctx.proxySecret, now: ctx.wallNow ? ctx.wallNow() : Date.now() });
+    if (!signed) return reply(403, { error: "Refused: the request was not signed by the gateway." });
+  }
   const refusal = checkRequest(req, ctx.gatewayOrigin);
   if (refusal) return reply(403, { error: `Refused: ${refusal}.` });
   try {
@@ -858,6 +938,14 @@ export async function handle(ctx, req) {
       if (!names.length) return reply(404, { error: "No brief for that night." });
       return reply(200, { demo: false, brief: await readJson(ctx.fsp, path.join(ctx.lay.snapshots, names[names.length - 1])) });
     }
+    match = /^\/round\/(\d{4}-\d{2}-\d{2}-\d{1,4})\/brief$/.exec(route);
+    if (method === "GET" && match) {
+      const { config } = await loadConfig(ctx);
+      if (config.demoMode) return reply(404, { demo: true, error: "Demo data has one brief." });
+      const file = path.join(ctx.lay.snapshots, `brief-${match[1]}.json`);
+      if (!(await exists(ctx.fsp, file))) return reply(404, { error: "No brief for that round." });
+      return reply(200, { demo: false, brief: await readJson(ctx.fsp, file) });
+    }
     match = /^\/scan\/([a-z0-9][a-z0-9._-]{0,63})\/(\d{4}-\d{2}-\d{2})$/.exec(route);
     if (method === "GET" && match) {
       const { config } = await loadConfig(ctx);
@@ -879,7 +967,9 @@ export async function handle(ctx, req) {
         return reply(200, { demo: true, label: "Demo data", requested: false, round: await readJson(ctx.fsp, path.join(ctx.seedDir, "demo-round.json")) });
       }
       await writeAtomic(ctx.fsp, path.join(ctx.lay.runtime, "request.json"), JSON.stringify({ requestedAt: new Date(ctx.now()).toISOString() }) + "\n");
-      return reply(202, { requested: true });
+      const started = await triggerRounds(ctx);
+      await writeAtomic(ctx.fsp, path.join(ctx.lay.runtime, "request.json"), JSON.stringify({ requestedAt: new Date(ctx.now()).toISOString(), reason: started.ok ? null : started.reason }) + "\n");
+      return reply(202, { requested: true, started: started.ok, reason: started.ok ? null : started.reason });
     }
   } catch (error) {
     return reply(500, { error: "The Writer could not answer." });
@@ -900,8 +990,67 @@ export function makeContext(overrides = {}) {
     gatewayOrigin: overrides.gatewayOrigin ?? process.env.KIROCREW_GATEWAY_ORIGIN ?? "",
     timezone: overrides.timezone,
     settleMs: overrides.settleMs,
+    proxySecret: overrides.proxySecret ?? process.env.KIROCREW_PROXY_SECRET ?? "",
+    gateway: overrides.gateway ?? gatewayFrom(process.env),
+    fetch: overrides.fetch ?? globalThis.fetch,
+    wallNow: overrides.wallNow,
   };
 }
+
+// ---------------------------------------------------------------- the gateway, for the run button and the alarm note
+
+// The gateway origin is trusted only when the gateway proved it with the app secret, and only on loopback.
+export function gatewayFrom(env) {
+  const origin = env.KIROCREW_GATEWAY_ORIGIN || "";
+  const secret = env.KIROCREW_PROXY_SECRET || "";
+  const proof = env.KIROCREW_GATEWAY_ORIGIN_PROOF || "";
+  if (!origin || !secret || !/^[0-9a-f]{64}$/.test(proof)) return null;
+  if (!/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(origin)) return null;
+  const expected = crypto.createHmac("sha256", secret).update(origin).digest("hex");
+  if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(proof))) return null;
+  return { origin, secret };
+}
+
+async function gatewayCall(ctx, method, route, token, body) {
+  const url = `${ctx.gateway.origin}${route}${token ? `${route.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}` : ""}`;
+  const headers = token ? {} : { "X-App-Secret": ctx.gateway.secret };
+  if (body !== undefined) headers["content-type"] = "application/json";
+  const res = await ctx.fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(5000) });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  return { status: res.status, data };
+}
+
+async function appToken(ctx) {
+  const res = await gatewayCall(ctx, "POST", `/api/apps/${APP_NAME}/token`, null);
+  if (res.status !== 200 || !res.data || typeof res.data.token !== "string") throw new Error(`token exchange answered ${res.status}`);
+  return res.data.token;
+}
+
+export const ROUNDS_JOB = `${APP_NAME}-rounds`;
+
+// Start the rounds job now. The job sees the request marker and runs a manual Round. Requirement 11.3.
+export async function triggerRounds(ctx) {
+  if (!ctx.gateway || typeof ctx.fetch !== "function") return { ok: false, reason: "The gateway is not known to the Writer. The rounds start at the next hour." };
+  try {
+    const token = await appToken(ctx);
+    const list = await gatewayCall(ctx, "GET", "/api/crons", token);
+    const jobs = Array.isArray(list.data) ? list.data : (list.data && (list.data.jobs || list.data.crons)) || [];
+    const job = jobs.find((j) => j && typeof j.name === "string" && (j.name === ROUNDS_JOB || j.name.endsWith(`/${ROUNDS_JOB}`)));
+    if (!job) return { ok: false, reason: "The rounds job was not found. The rounds start at the next hour." };
+    const run = await gatewayCall(ctx, "POST", `/api/crons/${encodeURIComponent(job.id)}/run`, token);
+    if (run.status === 409) return { ok: true, reason: null };
+    if (run.status !== 200) return { ok: false, reason: `The gateway answered ${run.status}. The rounds start at the next hour.` };
+    return { ok: true, reason: null };
+  } catch (error) {
+    return { ok: false, reason: "The gateway could not be reached. The rounds start at the next hour." };
+  }
+}
+
 
 export async function tick(ctx) {
   const out = {};
@@ -923,7 +1072,8 @@ export function createServer(ctx) {
     request.on("end", async () => {
       let result;
       try {
-        result = await handle(ctx, { method: request.method, url: request.url, headers: request.headers, body: Buffer.concat(chunks).toString("utf8") });
+        const rawBody = Buffer.concat(chunks);
+        result = await handle(ctx, { method: request.method, url: request.url, headers: request.headers, body: rawBody.toString("utf8"), rawBody });
       } catch {
         result = reply(400, { error: "The request could not be read." });
       }
