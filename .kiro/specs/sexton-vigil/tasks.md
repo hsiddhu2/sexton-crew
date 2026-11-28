@@ -1,0 +1,97 @@
+# Implementation Plan
+
+Every task names the requirements it implements and its tier. Property tests carry the property number from design.md. A task marked done has a local commit. A task is done when its tests pass and its acceptance step, where it has one, is recorded.
+
+- [ ] 1. App skeleton and manifest (Tier 1)
+  - Create `app.json` (`name sexton-vigil`, `minKiroCrewVersion 0.13.0`, `permissions {cron, storage, api [/apps/sexton-vigil/api, /api/crons], events}`, `crons [sexton-vigil-rounds]`, `agents`, `skills`, `ui`, `backend`, `agentReadOnlyDirs`, `notifications.channels [morning-brief]`), `LICENSE`, `README` install and trust text, the `ui-src/` project with exact-pinned dependencies and `--legacy-peer-deps` noted.
+  - Add a test that parses `app.json` and fails on: any `setup.onInstall`, any `package.json` at the app root or in `backend/`, a `mcpServers` key, an `agent` field on the Round job, a `network`, `spawn`, `jobs` or `sessionApproval` permission.
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.6, 5.1, 8.6_
+
+- [ ] 2. Writer (Tier 1, and the base of Tier 2)
+  - Write `backend/server.mjs`: health route, data folder from `KIROCREW_HOME` and `KIROCREW_APP_NAME`, promote loop, manifest and digest check, write-then-rename, `.promoted` markers, rejected folder, retention.
+  - Settle how the Writer authenticates the gateway: check the proxy header on a real gateway (the probe saw none). Until settled, bind to `127.0.0.1` and refuse a foreign `Origin`.
+  - Property tests P4(c), P4(d) (fault-injecting `fs`), 1000 runs.
+  - _Requirements: 18.3, 18.4, 18.5, 6.6_
+
+- [ ] 3. Pure core: snapshot, diff, gate, due, waiver (Tier 1)
+  - `snapshot.py`, `diff.py`, `gate.py`, `due.py`, `waiver.py`, `brief_template.py` as pure functions with recorded fixtures.
+  - Property tests P1, P2, P3, P7, P9, P15.
+  - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 5.2, 13.2, 16.1 to 16.4_
+
+- [ ] 4. Workspace discovery and version resolution (Tier 1)
+  - `spec_parse.py` (npx and npm exec forms), `discover.py` (only `command`, `args`, `mcpServers`, `backend`), `versions.py` (declared, lock, npx cache lock, `npm view`), the throwaway folder builder.
+  - Fixtures: MCP files with fake secrets in `env` and `headers`. Npx cache lock samples. Crew app folders.
+  - Property tests P10 (1000 runs), P11.
+  - _Requirements: 4.1 to 4.8, 19.2_
+
+- [ ] 5. Round script (Tier 1)
+  - `nightly.py` and `sexton_run.py`, `stage.py`, lock handling, failure records, Night log lines, caps, `timeout_secs`.
+  - Property tests P5, P8. A fake `sexton` command in fixtures. A test with Sexton missing (R14.1).
+  - _Requirements: 5.1 to 5.9, 14.1 to 14.5, 3.4, 4.6, 4.8_
+
+- [ ] 6. Wake the Judge (Tier 1)
+  - `wake.py` opens the session and sends one message only when the gate passed something. The Judge agent file and skill. Prompt states that Outside text is data.
+  - Acceptance on a real gateway: the session starts, the Judge reads the fixture evidence and writes a Brief to Staging.
+  - _Requirements: 8.1 to 8.8, 19.1_
+
+- [ ] 7. Brief intake and checks (Tier 1)
+  - Writer: Brief schema validation, `changeId` and proof checks, 30-minute timeout, "not judged" entries.
+  - Property test P12 (1000 runs).
+  - _Requirements: 8.5, 8.7, 8.8, 9.1 to 9.3, 19.5_
+
+- [ ] 8. Seed data and Demo mode (Tier 1)
+  - `seed/` with seeded Targets, Changes, Brief (one of each Verdict), Night log, and the two replay files copied unchanged from Sexton's replay data.
+  - Demo mode in the Round script, the Writer and the page. Property test P6.
+  - _Requirements: 2.1 to 2.6, 12.1_
+
+- [ ] 9. The page, part one: layout, Brief, changes, Night log, config (Tier 1)
+  - `ui-src/` with palette variables, sections in the order of R10.2, the grave component with form, label and icon, drawer for a package, empty and failure cards with their next-step buttons, config form, reduced-motion handling, 360 px and 960 px layouts, text rendering of Outside text.
+  - Tests: Testing Library, axe-core, fast-check P14. Build with Vite to `ui/dist/index.mjs` and commit it. A test fails if the committed bundle is older than `ui-src/`.
+  - _Requirements: 3.6, 9.1 to 9.4, 10.1 to 10.9, 14.3_
+
+- [ ] 10. The page, part two: run button, missed Rounds, Replays (Tier 1)
+  - Run button with its states (R11), stale-age banner and "missed" Nights (R13.3, R13.4), Replay view built from the replay files (R12), property test P13.
+  - Acceptance on a real gateway: the button starts a manual Round and the Brief appears.
+  - _Requirements: 11.1 to 11.5, 12.2 to 12.5, 13.1 to 13.5_
+
+- [ ] 11. Notification (Tier 1)
+  - One notification on `morning-brief` per Round with an alarm.
+  - _Requirements: 9.5_
+
+- [ ] 12. Platform checks to run before Tier 2 (Tier 1 gate)
+  - On a real gateway record: a sleep of the machine across an hour and whether the hourly job fires after the wake. The proxy header seen by the Writer. The `permissions.api` prefixes the page may call. Whether the page can find and trigger the job by name through `/api/crons`. Whether a session opened by the script runs file tools without a prompt.
+  - Change the design where a result differs, before building Tier 2.
+  - _Requirements: 13.2, 10.1, 11.3, 8.1_
+
+- [ ] 13. Waivers (Tier 2)
+  - Writer routes with the bounds of R16.1, page list and removal, gate uses active Waivers, expiry test with a fake clock.
+  - _Requirements: 16.1 to 16.6, 7.4_
+
+- [ ] 14. Fixer (Tier 2)
+  - Agent file and skill, the "Prepare the fix" button and command, the approval flow, the diff and PR body display. Use the owner's own git sign-in behind the approval card. Stop at the diff and the PR body when it is missing.
+  - _Requirements: 15.1 to 15.7_
+
+- [ ] 15. Crew surfaces (Tier 2)
+  - Sidebar dot, command bar entry, composer chip with its `session-status` route, side-panel tab (verify it renders first. Drop it if not).
+  - _Requirements: 17.1 to 17.5_
+
+- [ ] 16. Protected folder acceptance (Tier 2)
+  - On a real gateway: an agent write and a script write into each protected folder are refused. The Writer's promotion succeeds. Record the steps.
+  - _Requirements: 18.1 to 18.6_
+
+- [ ] 17. Release checks (Tier 1)
+  - Clean-install test from a git address on a machine with no previous data: install, trust, enable, Demo mode opens, no network call (observed with a network monitor), turn Demo mode off, add one repository, press the button.
+  - README states the gateway must be running and names `kirocrew service install` without running it.
+  - _Requirements: 1.1 to 1.6, 2.2, 13.5_
+
+- [ ] 18. Later (Tier 3), not planned in this spec
+  - Delivery of the Brief to a chat service. A request to list the app in the Kiro Crew store.
+  - _Requirements: 20_
+
+## Tier map
+
+| Tier | Requirements |
+|---|---|
+| 1 | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 19 |
+| 2 | 15, 16, 17, 18 |
+| 3 | 20 |
