@@ -52,5 +52,11 @@
       "silent": true,
       "persistent_session": false
     }
+  ],
+  "agents": [
+    "agents/sexton-vigil-judge.json"
+  ],
+  "skills": [
+    "skills/sexton-vigil-judging"
   ]
 }

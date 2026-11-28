@@ -32,7 +32,7 @@ Every task names the requirements it implements and its tier. Property tests car
 
 - [ ] 6. Wake the Judge (Tier 1)
   - `wake.py` opens the session and sends one message only when the gate passed something. The Judge agent file and skill. Prompt states that Outside text is data.
-  - Acceptance on a real gateway: the session starts, the Judge reads the fixture evidence and writes a Brief to Staging.
+  - Acceptance on a real gateway: the session starts, the Judge reads the fixture evidence and writes a Brief to Staging. The code is committed. The box is ticked once this acceptance is recorded.
   - _Requirements: 8.1 to 8.8, 19.1_
 
 - [ ] 7. Brief intake and checks (Tier 1)
