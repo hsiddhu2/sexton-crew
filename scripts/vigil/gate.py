@@ -8,7 +8,7 @@ WORKSPACE_MATERIAL_KINDS = ("version-changed", "publisher-change", "new-package"
 
 def is_material(change):
     kind = change["kind"]
-    if kind == "target-unavailable":
+    if kind in ("target-unavailable", "package-unavailable"):
         return True
     if change.get("possessing"):
         return True

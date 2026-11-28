@@ -25,7 +25,7 @@ Every task names the requirements it implements and its tier. Property tests car
   - Property tests P10 (1000 runs), P11.
   - _Requirements: 4.1 to 4.8, 19.2_
 
-- [ ] 5. Round script (Tier 1)
+- [x] 5. Round script (Tier 1)
   - `nightly.py` and `sexton_run.py`, `stage.py`, lock handling, failure records, Night log lines, caps, `timeout_secs`.
   - Property tests P5, P8. A fake `sexton` command in fixtures. A test with Sexton missing (R14.1).
   - _Requirements: 5.1 to 5.9, 14.1 to 14.5, 3.4, 4.6, 4.8_

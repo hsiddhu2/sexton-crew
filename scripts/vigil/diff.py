@@ -94,6 +94,15 @@ def _target_unavailable_change(old_target, new_target, scan_time):
     }
 
 
+def _package_unavailable(target, before, scan_time):
+    """A package that was scanned before and could not be looked up tonight. It is not a removal."""
+    change = _make(target, before, "package-unavailable", before["version"], "unavailable")
+    change["signals"] = [
+        {"name": "lookup", "source": "version lookup for " + before["name"], "fetchedAt": scan_time, "available": False, "reason": "no version could be found tonight"}
+    ]
+    return change
+
+
 def diff_target(old_target, new_target, scan_time=""):
     """Changes for one Target. No baseline, or an unavailable side, gives no package Changes."""
     if old_target is None or old_target.get("status") != "ok":
@@ -102,6 +111,7 @@ def diff_target(old_target, new_target, scan_time=""):
         return [_target_unavailable_change(old_target, new_target, scan_time)]
     old = {p["name"]: p for p in old_target["packages"]}
     new = {p["name"]: p for p in new_target["packages"]}
+    unresolved = {u.get("name") for u in new_target.get("unresolved") or [] if isinstance(u, dict)}
     changes = []
     for name in sorted(set(old) | set(new)):
         before, after = old.get(name), new.get(name)
@@ -109,7 +119,10 @@ def diff_target(old_target, new_target, scan_time=""):
             changes.append(_make(new_target, after, "new-package", None, after["version"]))
             continue
         if after is None:
-            changes.append(_make(new_target, before, "removed-package", before["version"], None))
+            if name in unresolved:
+                changes.append(_package_unavailable(new_target, before, scan_time))
+            else:
+                changes.append(_make(new_target, before, "removed-package", before["version"], None))
             continue
         if before["version"] != after["version"]:
             changes.append(_make(new_target, after, "version-changed", before["version"], after["version"]))

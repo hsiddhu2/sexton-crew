@@ -6,7 +6,7 @@ MAX_DAYS = 90
 KNOWN_KINDS = (
     "new-package", "removed-package", "version-changed", "state-changed", "advisory-added", "maintainer-change",
     "provenance-regression", "new-install-script", "new-dependency-risk", "publisher-token", "publisher-change",
-    "signal-unavailable", "target-unavailable",
+    "signal-unavailable", "target-unavailable", "package-unavailable",
 )
 
 

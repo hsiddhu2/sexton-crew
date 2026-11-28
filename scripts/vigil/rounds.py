@@ -1,0 +1,354 @@
+"""One Round. The job makes no model call. Its only outside calls are `sexton` and `npm view`, through the runner.
+
+The Judge is woken through `env.wake`, and only when the gate passed a Material change. Requirements 5, 6, 7, 8.1, 13 and 14.
+"""
+import glob
+import json
+import os
+import re
+import uuid
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+from . import brief_template, config as cfg, diff, discover as disc, due, gate, locking, redact, sexton_run, stage
+from . import snapshot as snap
+from . import versions as ver
+
+DEMO_TEXT = "Demo mode is on. The nightly job did not scan and did not wake the Judge."
+JOB_SECONDS = 1500
+WRITER_WAIT_SECONDS = 180
+WAKE_MARGIN_SECONDS = 30
+# Scans stop at this point of the run, so that the wait for the Writer and the wake still fit inside the job's own limit.
+TIME_LIMIT_SECONDS = JOB_SECONDS - WRITER_WAIT_SECONDS - WAKE_MARGIN_SECONDS
+MIN_SCAN_SECONDS = 30
+REPO_URL = re.compile(r"^https://github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9._-]{1,100})$")
+MAX_SCAN_BYTES = 4500000
+
+
+class Paths:
+    def __init__(self, data_dir):
+        self.data = data_dir
+        self.evidence = os.path.join(data_dir, "evidence")
+        self.snapshots = os.path.join(data_dir, "snapshots")
+        self.config = os.path.join(data_dir, "config")
+        self.staging = os.path.join(data_dir, "staging")
+        self.runtime = os.path.join(data_dir, "runtime")
+        self.config_file = os.path.join(self.config, "config.json")
+        self.waivers_file = os.path.join(self.config, "waivers.json")
+        self.lock_file = os.path.join(self.runtime, "round.lock")
+        self.request_file = os.path.join(self.runtime, "request.json")
+        self.nightlog = os.path.join(self.snapshots, "nightlog.jsonl")
+
+
+class Env:
+    """What a Round needs from the outside. Tests give fakes for each of these."""
+
+    def __init__(self, data_dir, home, now, clock, sleep, runner, wake, cache_root=None):
+        self.paths = Paths(data_dir)
+        self.home = home
+        self.now = now  # () -> aware datetime
+        self.clock = clock  # () -> seconds
+        self.sleep = sleep  # (seconds) -> None
+        self.runner = runner
+        self.wake = wake  # (info dict) -> None
+        self.cache_root = cache_root or os.path.join(home, ".npm", "_npx")
+
+
+def iso(moment):
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def line(env, level, text):
+    return {"at": iso(env.now()), "level": level, "text": redact.safe_line(text, 400)}
+
+
+def recent_log(paths, count=30):
+    try:
+        with open(paths.nightlog, encoding="utf-8") as handle:
+            rows = handle.read().splitlines()[-count:]
+    except OSError:
+        return []
+    out = []
+    for row in rows:
+        try:
+            out.append(json.loads(row))
+        except ValueError:
+            continue
+    return out
+
+
+def local_date(at, tz):
+    try:
+        return datetime.fromisoformat(str(at).replace("Z", "+00:00")).astimezone(ZoneInfo(tz)).date().isoformat()
+    except (ValueError, TypeError):
+        return ""
+
+
+def already_logged(paths, text, night, tz="UTC"):
+    return any(row.get("text") == text and local_date(row.get("at"), tz) >= night for row in recent_log(paths))
+
+
+def stage_log(env, lines):
+    batch = "log-%d-%s" % (int(env.now().timestamp()), uuid.uuid4().hex[:6])
+    stage.write_batch(env.paths.staging, batch, {"nightlog.json": lines}, iso(env.now()))
+    return batch
+
+
+def load_history(paths):
+    out = []
+    for path in sorted(glob.glob(os.path.join(paths.snapshots, "snapshot-*.json"))):
+        try:
+            with open(path, encoding="utf-8") as handle:
+                out.append(snap.decode(handle.read()))
+        except (OSError, snap.SnapshotError):
+            continue
+    return out
+
+
+def repository_target(url):
+    match = REPO_URL.match(url.strip().rstrip("/").removesuffix(".git"))
+    if not match:
+        return None
+    ident = re.sub(r"[^a-z0-9._-]", "-", ("repo-%s-%s" % match.groups()).lower())[:60].strip("-.")
+    return {"id": ident, "kind": "repository", "label": "%s/%s" % match.groups(), "url": "https://github.com/%s/%s" % match.groups()}
+
+
+def execute(env):
+    """Run one Round if one is due. Returns a dict that says what happened."""
+    paths = env.paths
+    for folder in (paths.staging, paths.runtime):
+        os.makedirs(folder, exist_ok=True)
+    now = env.now()
+    config, problem = cfg.load(paths.config_file)
+    tz = config["timezone"]
+    night_today = due.local_night(now, tz)
+    if problem:
+        text = "Rounds did not start. %s. Open the page and reset the configuration." % problem
+        if not already_logged(paths, text, night_today, tz):
+            stage_log(env, [line(env, "error", text)])
+        return {"ran": False, "reason": "config"}
+    if config["demoMode"]:
+        if not already_logged(paths, DEMO_TEXT, night_today, tz):
+            stage_log(env, [line(env, "info", DEMO_TEXT)])
+        return {"ran": False, "reason": "demo"}
+    history = load_history(paths)
+    rounds = [{"night": s["night"], "trigger": s["round"].get("trigger"), "status": s["round"]["status"]} for s in history]
+    marker = os.path.exists(paths.request_file)
+    decision = due.due(now, tz, config["hour"], rounds, locking.is_held(paths.lock_file, now.timestamp()), marker)
+    if not decision.due:
+        return {"ran": False, "reason": "not due"}
+    repos = [t for t in (repository_target(u) for u in config["repositories"]) if t]
+    cap_lines = []
+    if len(repos) > cfg.MAX_REPOSITORIES:
+        cap_lines.append("The limit of %d repositories was reached. %d were not scanned." % (cfg.MAX_REPOSITORIES, len(repos) - cfg.MAX_REPOSITORIES))
+        repos = repos[: cfg.MAX_REPOSITORIES]
+    if not repos and not config["workspaceTarget"]:
+        text = "Nothing to watch. Add a repository or turn on the Workspace target."
+        if not already_logged(paths, text, night_today, tz):
+            stage_log(env, [line(env, "info", text)])
+        return {"ran": False, "reason": "nothing to watch"}
+    if not marker and any(name.startswith(decision.night + "-") for name in stage.pending_batches(paths.staging)):
+        text = "A round is waiting for the Writer. It has not started another."
+        if not already_logged(paths, text, night_today, tz):
+            stage_log(env, [line(env, "warn", text)])
+        return {"ran": False, "reason": "pending"}
+    lock = locking.acquire(paths.lock_file, now.timestamp(), uuid.uuid4().hex)
+    if lock is None:
+        return {"ran": False, "reason": "lock"}
+    try:
+        if marker:
+            try:
+                os.remove(paths.request_file)
+            except FileNotFoundError:
+                pass
+        return run_round(env, config, decision, repos, cap_lines, history)
+    finally:
+        lock.release()
+
+
+def run_round(env, config, decision, repos, cap_lines, history):
+    paths = env.paths
+    started = env.now()
+    started_clock = env.clock()
+    night = decision.night
+    number = stage.next_round_number(night, paths.evidence, paths.snapshots, paths.staging)
+    round_id = "%s-%d" % (night, number)
+    log = [line(env, "info", l) for l in cap_lines]
+    scan_dir = os.path.join(paths.runtime, "scan-out", round_id)
+    os.makedirs(scan_dir, exist_ok=True)
+    targets, scan_files = [], {}
+    time_limit_hit = False
+    sexton_down = None
+    unresolved_total = 0
+    command = config["sexton"]["command"]
+
+    plan = [("repository", r) for r in repos]
+    if config["workspaceTarget"]:
+        plan.append(("workspace", {"id": "workspace", "kind": "workspace", "label": "Workspace"}))
+    for index, (kind, item) in enumerate(plan):
+        target = {"id": item["id"], "kind": kind, "label": item["label"], "status": "unavailable", "packages": []}
+        targets.append(target)
+        if sexton_down:
+            target["reason"] = "Sexton unavailable"
+            continue
+        left = TIME_LIMIT_SECONDS - (env.clock() - started_clock)
+        if left < MIN_SCAN_SECONDS:
+            time_limit_hit = True
+            target["reason"] = "the time limit was reached before this target"
+            log.append(line(env, "warn", "%s: not scanned, the time limit was reached." % item["label"]))
+            continue
+        out_file = os.path.join(scan_dir, item["id"] + ".json")
+        try:
+            if kind == "repository":
+                data = sexton_run.scan(env.runner, command, item["url"], out_file, timeout=min(sexton_run.SCAN_TIMEOUT, int(left)))
+                target["packages"] = sexton_run.packages_from_scan(data)
+            else:
+                data, extra = scan_workspace(env, config, scan_dir, out_file, log, min(sexton_run.SCAN_TIMEOUT, int(left)))
+                target.update(extra["target"])
+                unresolved_total += len(extra["target"].get("unresolved", []))
+            target["status"] = "ok"
+            if data is not None:
+                scan_files["scan-%s.json" % item["id"]] = trim_scan(out_file)
+        except sexton_run.ScanFailure as failure:
+            target["reason"] = failure.reason
+            log.append(line(env, "error", "%s: the scan failed. %s" % (item["label"], failure.reason)))
+            if failure.sexton_unavailable and not any(t["status"] == "ok" for t in targets):
+                sexton_down = failure.reason
+    ended = env.now()
+    if sexton_down:
+        status = "failed"
+    elif any(t["status"] != "ok" for t in targets) or unresolved_total or time_limit_hit:
+        status = "partial"
+    else:
+        status = "late-complete" if decision.late_minutes else "complete"
+    info = {"id": round_id, "trigger": decision.trigger, "startedAt": iso(started), "endedAt": iso(ended), "status": status}
+    if decision.late_minutes:
+        info["lateMinutes"] = decision.late_minutes
+        log.append(line(env, "warn", "Round %s ran %d minutes late." % (round_id, decision.late_minutes)))
+    snapshot = {"schema": 1, "night": night, "round": info, "targets": targets}
+    snap.validate(snapshot)
+
+    if status == "failed":
+        scan_files = {}
+        log.append(line(env, "error", "Round %s failed: Sexton unavailable. %s" % (round_id, sexton_down)))
+        files = {"snapshot.json": snap.encode(snapshot), "nightlog.json": log}
+        stage.write_batch(paths.staging, round_id, files, iso(ended))
+        stage.wait_promoted(paths.snapshots, round_id, WRITER_WAIT_SECONDS, env.clock, env.sleep)
+        return {"ran": True, "roundId": round_id, "status": status, "material": 0, "woke": False}
+
+    changes, notes = diff.compare(snapshot, history)
+    waivers = cfg.load_waivers(paths.waivers_file)
+    gated = gate.gate(changes, waivers, ended)
+    for note in notes:
+        log.append(line(env, "info", note))
+    unread_signals = sum(1 for c in changes if c["kind"] == "signal-unavailable")
+    counts = {
+        "targets": len(targets),
+        "packages": sum(len(t["packages"]) for t in targets),
+        "unavailable": sum(1 for t in targets if t["status"] != "ok"),
+        "firstLook": sum(1 for n in notes if "first look" in n),
+        "changes": len(changes),
+        "material": len(gated["material"]),
+        "keptQuiet": len(gated["keptQuiet"]),
+        "leftOut": gated["leftOut"],
+        "ignored": gated["ignored"],
+        "unreadSignals": unread_signals,
+    }
+    wakes = bool(gated["material"])
+    log.append(
+        line(
+            env,
+            "info",
+            "Round %s (%s) %s. Night %s, started %s, ended %s. Targets scanned: %d. Changes found: %d. Material changes: %d. Judge: %s."
+            % (round_id, decision.trigger, status, night, info["startedAt"], info["endedAt"], counts["targets"] - counts["unavailable"], counts["changes"], counts["material"], "woken" if wakes else "not woken"),
+        )
+    )
+    files = dict(scan_files)
+    files["snapshot.json"] = snap.encode(snapshot)
+    files["changes.json"] = {
+        "schema": 1,
+        "night": night,
+        "roundId": round_id,
+        "changes": changes,
+        "material": [c["id"] for c in gated["material"]],
+        "keptQuiet": gated["keptQuiet"],
+        "leftOut": gated["leftOut"],
+        "ignored": gated["ignored"],
+    }
+    if wakes:
+        files["judge-input.json"] = {
+            "schema": 1,
+            "night": night,
+            "roundId": round_id,
+            "round": {"status": status, "endedAt": info["endedAt"], "trigger": decision.trigger},
+            "counts": counts,
+            "changes": gated["material"],
+            "keptQuiet": gated["keptQuiet"],
+            "leftOut": gated["leftOut"],
+            "evidence": {"folder": "evidence/" + round_id, "files": sorted(scan_files)},
+        }
+    else:
+        files["brief.json"] = brief_template.quiet_brief(night, round_id, info, counts, gated["keptQuiet"], gated["leftOut"])
+    files["nightlog.json"] = log
+    stage.write_batch(paths.staging, round_id, files, iso(ended))
+    ok = stage.wait_promoted(paths.snapshots, round_id, WRITER_WAIT_SECONDS, env.clock, env.sleep)
+    outcome = {"ran": True, "roundId": round_id, "status": status, "material": len(gated["material"]), "woke": False, "pending": not ok}
+    if not ok:
+        stage_log(env, [line(env, "error", "Round %s failed: Writer not running. Its files wait in staging and are stored when the Writer is back. No Judge was woken for it." % round_id)])
+        return outcome
+    if wakes:
+        marker = os.path.join(paths.runtime, "woke-%s.json" % round_id)
+        stage.write_atomic(marker, stage.to_bytes({"id": round_id, "wokenAt": iso(env.now())}))
+        try:
+            env.wake({"roundId": round_id, "night": night, "evidence": os.path.join(paths.evidence, round_id), "dropbox": os.path.join(paths.staging, round_id)})
+            outcome["woke"] = True
+        except Exception as error:  # the Judge could not be started. The Writer will show the changes as not judged.
+            stage.write_atomic(marker, stage.to_bytes({"id": round_id, "failed": True, "reason": redact.safe_line(error, 120)}))
+            stage_log(env, [line(env, "warn", "Round %s: the Judge could not be started. %s" % (round_id, redact.safe_line(error, 160)))])
+    return outcome
+
+
+def trim_scan(path):
+    with open(path, "rb") as handle:
+        data = handle.read()
+    if len(data) <= MAX_SCAN_BYTES:
+        return data
+    value = json.loads(data)
+    value.pop("remediations", None)
+    value.pop("policy", None)
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def scan_workspace(env, config, scan_dir, out_file, log, timeout):
+    """Read the Workspace sources, find exact versions, scan a throwaway folder. Returns (scan data or None, extra)."""
+    found = disc.discover(env.home, config["workspaceFolders"])
+    for text in found.lines:
+        log.append(line(env, "info", "Workspace: " + text))
+    specs = found.specs
+    if len(specs) > cfg.MAX_PACKAGES:
+        log.append(line(env, "warn", "Workspace: the limit of %d packages was reached. %d were not scanned." % (cfg.MAX_PACKAGES, len(specs) - cfg.MAX_PACKAGES)))
+        specs = specs[: cfg.MAX_PACKAGES]
+    cache = ver.npx_cache_versions(env.cache_root)
+    pairs, sources, unresolved, used_by = [], {}, [], {}
+    for spec in specs:
+        version, source = ver.resolve(spec, env.runner, cache)
+        if version is None:
+            unresolved.append({"name": spec["name"], "reason": source})
+            log.append(line(env, "warn", "Workspace: %s was not scanned. %s." % (spec["name"], source)))
+            continue
+        pairs.append((spec["name"], version))
+        sources[spec["name"]] = source
+        used_by[spec["name"]] = spec["usedBy"]
+    extra = {"target": {"notNpm": found.not_npm, "unresolved": unresolved}}
+    log.append(line(env, "info", "Workspace: %d npm package(s) to scan. %d server(s) not an npm package, not scanned." % (len(pairs), len(found.not_npm))))
+    if not pairs and specs:
+        raise sexton_run.ScanFailure("no package version could be found, so nothing was scanned")
+    if not pairs:
+        return None, extra
+    folder = sexton_run.build_throwaway(os.path.join(env.paths.runtime, "throwaway"), "workspace", pairs)
+    data = sexton_run.scan(env.runner, config["sexton"]["command"], folder, out_file, repo=sexton_run.PLACEHOLDER_REPO, timeout=timeout)
+    packages = sexton_run.packages_from_scan(data, versions=sources)
+    for package in packages:
+        package["usedBy"] = used_by.get(package["name"], [])
+    extra["target"]["packages"] = packages
+    return data, extra

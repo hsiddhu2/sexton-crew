@@ -23,11 +23,11 @@ sequenceDiagram
     G->>R: fire (hourly, strict schedule)
     R->>R: due? (hour, no complete Round for tonight, no lock)
     R->>S: scan each Target (throwaway folders)
-    R->>ST: scans, snapshot, round manifest, READY
+    R->>R: diff + gate (pure, against stored snapshots)
+    R->>ST: scans, snapshot, changes, judge input or quiet brief, manifest, READY
     W->>ST: poll every 20 s
     W->>P: verify digests, write-then-rename
     R->>P: wait for "promoted" (read only)
-    R->>R: diff + gate (pure)
     alt Material changes
         R->>J: open_session + send_to_session (one message)
         J->>P: read evidence (read only)
@@ -35,7 +35,7 @@ sequenceDiagram
         W->>ST: validate brief schema
         W->>P: promote brief
     else none
-        R->>ST: "Quiet night" brief from template
+        Note over R,ST: the quiet brief was already in the batch
     end
     UI->>W: GET state (through the gateway proxy)
 ```
@@ -69,7 +69,7 @@ Everything below was observed on Kiro Crew 0.13.1 (macOS, 27 Nov 2026) unless it
 
 ### Round script (`scripts/nightly.py` and `scripts/vigil/*.py`)
 
-Entry: `scripts/nightly.py:run(ctx)`, registered as a `script` cron `sexton-vigil-rounds`, `cron_expr "0 * * * *"`, `strict_schedule true`, `timeout 60`, `timeout_secs 1500`, `silent true`, `persistent_session false`, no `agent`. (`timeout` covers a single subprocess and is raised per call by the script. `timeout_secs` bounds the run.)
+Entry: `scripts/nightly.py:run(ctx)`, registered as a `script` cron `sexton-vigil-rounds`, `cron_expr "0 * * * *"`, `strict_schedule true`, `timeout 1500`, `timeout_secs 1500`, `silent true`, `persistent_session false`, no `agent`. (Both are 1500 seconds, because one scan of a repository can take minutes. The script stops starting scans 210 seconds before the limit, so that the wait for the Writer and the wake still fit, and it caps each scan at the time left.)
 
 Pure modules (no I/O, tested with properties): `snapshot.py` (encode and decode), `diff.py`, `gate.py`, `due.py`, `brief_template.py`, `waiver.py`, `spec_parse.py` (Package spec from a command line), `redact.py`.
 
@@ -81,10 +81,10 @@ Round steps:
 3. Take the lock `data/runtime/round.lock` (create with exclusive flag, with the start time, stale after 40 minutes).
 4. Discover Targets. For the Workspace target, parse Package specs (Requirement 4), resolve exact versions, write one throwaway `package.json` per Round folder under `data/runtime/`.
 5. For each Target run `sexton scan <folder> --repo <url or placeholder> --out <file>`. A Repository target is scanned from its URL (`sexton scan <url>`). Record exit code and the one error line.
-6. Write `scan-<target>.json` files and `snapshot-<night>.json` to `data/staging/<night>-<n>/`, then `manifest.json` (file names and SHA-256), then an empty `READY`.
-7. Wait up to 5 minutes for `data/snapshots/<night>-<n>.promoted` to appear (read only). If it does not, record "failed: Writer not running" and stop.
-8. Read the previous complete Snapshot per Target, call `diff`, call `gate` with the active Waivers.
-9. If the gate passes Material changes: write `data/staging/<night>-<n>/judge-input.json` (names the Material changes and the evidence files), wait for its promotion, then call `ctx.open_session("sexton-vigil-judge", agent="sexton-vigil-judge")` and `ctx.send_to_session(slot, message)`. The message holds only the Night and the file name. Otherwise write the template "Quiet night" Brief to Staging.
+6. Read the Snapshots already stored, take the latest earlier complete one per Target as the baseline, call `diff` and call `gate` with the active Waivers. Both are pure and need nothing the Writer would store first. (The first draft compared after promotion. Doing it before lets one batch carry everything.)
+7. Write one batch to `data/staging/<night>-<n>/`: `scan-<target>.json` files, `snapshot.json`, `changes.json`, `nightlog.json`, and either `judge-input.json` (when the gate passed Material changes) or the template `brief.json` (the "Quiet night" Brief, only when the Round did not fail). Then `manifest.json` (file names, sizes and SHA-256), then an empty `READY`. A failed Round stages its snapshot and log and no Brief.
+8. Wait up to 3 minutes for `data/snapshots/<night>-<n>.promoted` to appear (read only). If it does not, stage a log line "failed: Writer not running" and stop. The batch stays and the Writer stores it when it is back. Another Round of the same night does not start while a batch waits, unless the owner asks for one.
+9. Only after the batch is promoted, and only if it holds `judge-input.json`: write `data/runtime/woke-<night>-<n>.json`, then call `ctx.open_session("sexton-vigil-judge", agent="sexton-vigil-judge")` and `ctx.send_to_session(slot, message)`. The message holds the Night, the Round id and the two folder names. If the call fails, the marker says so and the Writer shows the changes as not judged.
 10. Release the lock on every exit path (`try/finally`).
 
 The script calls no model, no GitHub and no registry directly. Its only external calls are the `sexton` process and `npm view` (Requirement 5.8).
@@ -179,7 +179,7 @@ Each property names the requirements it protects and how it is tested. Property 
 | `sexton` not found, E404, wrong Node | Round "failed: Sexton unavailable" with the command's one error line. No Brief of "Quiet night". Page failure card (R14.1). |
 | One Target fails | That Target "unavailable". Others continue. Round "partial" (R5.6). |
 | Registry or advisory source down | Sexton marks the signal unavailable. Shown as unavailable (R14.2). |
-| Writer not running | Script waits 5 minutes, records "failed: Writer not running", leaves Staging untouched. The Writer promotes later when it is back, and the page says the Round is pending. |
+| Writer not running | Script waits 3 minutes, records "failed: Writer not running", leaves Staging untouched. The Writer promotes later when it is back, and the page says the Round is pending. |
 | Staging manifest does not verify | Folder moved to `rejected/`, Night log line, no wake. |
 | Judge silent for 30 minutes | Writer writes a Brief with every entry "not judged". |
 | Config unreadable | Round does not start. Page shows the reason and a reset button. |

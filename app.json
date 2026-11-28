@@ -39,5 +39,18 @@
     "type": "node",
     "port": "auto",
     "healthCheck": "/health"
-  }
+  },
+  "crons": [
+    {
+      "name": "sexton-vigil-rounds",
+      "message": "Run the nightly rounds if one is due.",
+      "cron_expr": "0 * * * *",
+      "strict_schedule": true,
+      "script": "scripts/nightly.py:run",
+      "timeout": 1500,
+      "timeout_secs": 1500,
+      "silent": true,
+      "persistent_session": false
+    }
+  ]
 }
