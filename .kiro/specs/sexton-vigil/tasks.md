@@ -19,7 +19,7 @@ Every task names the requirements it implements and its tier. Property tests car
   - Property tests P1, P2, P3, P7, P9, P15.
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 5.2, 13.2, 16.1 to 16.4_
 
-- [ ] 4. Workspace discovery and version resolution (Tier 1)
+- [x] 4. Workspace discovery and version resolution (Tier 1)
   - `spec_parse.py` (npx and npm exec forms), `discover.py` (only `command`, `args`, `mcpServers`, `backend`), `versions.py` (declared, lock, npx cache lock, `npm view`), the throwaway folder builder.
   - Fixtures: MCP files with fake secrets in `env` and `headers`. Npx cache lock samples. Crew app folders.
   - Property tests P10 (1000 runs), P11.
