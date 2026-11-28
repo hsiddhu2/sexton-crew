@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "night": "2026-11-27",
+  "roundId": "2026-11-27-1",
+  "writtenBy": "judge",
+  "demo": true,
+  "finishedAt": "2026-11-27T06:03:12Z",
+  "roundStatus": "complete",
+  "counts": {
+    "targets": 2,
+    "packages": 7,
+    "unavailable": 0,
+    "changes": 5,
+    "material": 3,
+    "keptQuiet": 1,
+    "leftOut": 0,
+    "notMaterial": 1
+  },
+  "entries": [
+    {
+      "changeId": "5cbe354dbc946dbc59714e3f3eeb02da3230820ff2500d191efa2db7c1e31acd",
+      "target": "workspace",
+      "package": "@demo/notes-mcp",
+      "kind": "new-install-script",
+      "from": "2.4.0",
+      "to": "2.4.1",
+      "verdict": "alarm",
+      "reason": "newInstallScript shows an install script that 2.4.0 did not have. This package runs behind your notes MCP server. Pin 2.4.0 before the server starts again.",
+      "signal": "newInstallScript",
+      "sourceUrl": "seed:demo-registry/@demo/notes-mcp",
+      "fetchedAt": "2026-11-27T06:00:41.000Z"
+    },
+    {
+      "changeId": "cbf95b1721bff44baf2791d0804ee7c3366acba1a62754f25b037d29086527cb",
+      "target": "repo-demo-shop",
+      "package": "@demo/date-kit",
+      "kind": "advisory-added",
+      "from": null,
+      "to": "DEMO-2026-0042",
+      "verdict": "watch",
+      "reason": "advisories lists DEMO-2026-0042, High, added since the last round. The shop repository uses this package directly. Plan the upgrade this week.",
+      "signal": "advisories",
+      "sourceUrl": "seed:demo-advisories/@demo/date-kit",
+      "fetchedAt": "2026-11-27T06:00:41.000Z"
+    },
+    {
+      "changeId": "37b189e0fd768f671ecd2ffa87147050b7eb03ab5aeb7af8e6a3ff26cb100f5c",
+      "target": "workspace",
+      "package": "@demo/fs-mcp",
+      "kind": "publisher-change",
+      "from": "1.8.2",
+      "to": "1.9.0",
+      "verdict": "ignore",
+      "reason": "publisherChange shows a new publisher, and both versions came through trusted publishing. That is a release bot taking over, not a takeover.",
+      "signal": "publisherChange",
+      "sourceUrl": "seed:demo-registry/@demo/fs-mcp",
+      "fetchedAt": "2026-11-27T06:00:41.000Z"
+    }
+  ],
+  "summary": "One alarm. A package behind your notes MCP server gained an install script overnight. Pin the earlier version before that server starts again. One advisory to plan for in the shop repository. One publisher change that looks routine. One change is kept quiet by a waiver until 15 December.",
+  "keptQuiet": [
+    {
+      "change": {
+        "id": "188deb05fbb42cca133f9fbd3f228b5d843887764a26197115e73d02826ea5ec",
+        "target": "workspace",
+        "targetKind": "workspace",
+        "package": "@demo/search-mcp",
+        "kind": "version-changed",
+        "from": "0.7.2",
+        "to": "0.7.3",
+        "state": "Restless",
+        "possessing": false,
+        "severity": null,
+        "triage": {
+          "severity": 0,
+          "reach": 3
+        },
+        "signals": [
+          {
+            "name": "lastPublish",
+            "source": "seed:demo-registry/@demo/search-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true,
+            "value": "2024-06-01T08:00:00.000Z"
+          }
+        ]
+      },
+      "waiver": {
+        "id": "demo-waiver-1",
+        "reason": "Known slow project. Checked by hand on 20 November.",
+        "expiresAt": "2026-12-15T00:00:00Z"
+      }
+    }
+  ],
+  "leftOut": 0,
+  "notes": []
+}

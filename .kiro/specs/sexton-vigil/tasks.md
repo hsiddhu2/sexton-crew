@@ -40,9 +40,9 @@ Every task names the requirements it implements and its tier. Property tests car
   - Property test P12 (1000 runs).
   - _Requirements: 8.5, 8.7, 8.8, 9.1 to 9.3, 19.5_
 
-- [ ] 8. Seed data and Demo mode (Tier 1)
+- [x] 8. Seed data and Demo mode (Tier 1)
   - `seed/` with seeded Targets, Changes, Brief (one of each Verdict), Night log, and the two replay files copied unchanged from Sexton's replay data.
-  - Demo mode in the Round script, the Writer and the page. Property test P6.
+  - Demo mode in the Round script and the Writer. Property test P6 for both. The page part of Demo mode, and the P6 check of the built bundle, belong to tasks 9 and 10, which build the page.
   - _Requirements: 2.1 to 2.6, 12.1_
 
 - [ ] 9. The page, part one: layout, Brief, changes, Night log, config (Tier 1)

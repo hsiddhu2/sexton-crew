@@ -1,0 +1,787 @@
+[
+  {
+    "id": "workspace",
+    "kind": "workspace",
+    "label": "Workspace",
+    "status": "ok",
+    "packages": [
+      {
+        "name": "@demo/notes-mcp",
+        "version": "2.4.1",
+        "versionSource": "declared",
+        "state": "Possessed",
+        "reason": "install script added in 2.4.1",
+        "signals": {
+          "lastPublish": {
+            "value": "2026-10-02T11:20:00.000Z",
+            "source": "seed:demo-registry/@demo/notes-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "deprecated": {
+            "value": false,
+            "source": "seed:demo-registry/@demo/notes-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "hasInstallScript": {
+            "value": true,
+            "source": "seed:demo-registry/@demo/notes-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "advisories": {
+            "value": [],
+            "source": "seed:demo-advisories/@demo/notes-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "maintainers": {
+            "value": [
+              "demo-maintainer"
+            ],
+            "source": "seed:demo-registry/@demo/notes-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "provenance": {
+            "value": {
+              "present": true,
+              "predicateType": "https://slsa.dev/provenance/v1"
+            },
+            "source": "seed:demo-attestations/@demo/notes-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "transitiveReach": {
+            "value": {
+              "reach": 3,
+              "graphsMissing": 0
+            },
+            "source": "seed:demo-deps/@demo/notes-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "maintainerChange": {
+            "value": {
+              "status": "history-sufficient",
+              "events": []
+            },
+            "source": "seed:demo-registry/@demo/notes-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "provenanceRegression": {
+            "value": {
+              "status": "no-regression",
+              "snapshotCaptureTime": "2026-11-27T06:00:41.000Z"
+            },
+            "source": "seed:demo-attestations/@demo/notes-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "newInstallScript": {
+            "value": [
+              {
+                "version": "2.4.1",
+                "publishTime": "2026-11-26T22:14:00.000Z"
+              }
+            ],
+            "source": "seed:demo-registry/@demo/notes-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "publisherChange": {
+            "value": {
+              "status": "same"
+            },
+            "source": "seed:demo-registry/@demo/notes-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "newDependency": {
+            "value": {
+              "status": "compared",
+              "addedCount": 0,
+              "added": []
+            },
+            "source": "seed:demo-registry/@demo/notes-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          }
+        },
+        "usedBy": [
+          {
+            "server": "notes",
+            "source": "user MCP file"
+          }
+        ]
+      },
+      {
+        "name": "@demo/fs-mcp",
+        "version": "1.9.0",
+        "versionSource": "cache",
+        "state": "Alive",
+        "reason": "no rule matched",
+        "signals": {
+          "lastPublish": {
+            "value": "2026-10-02T11:20:00.000Z",
+            "source": "seed:demo-registry/@demo/fs-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "deprecated": {
+            "value": false,
+            "source": "seed:demo-registry/@demo/fs-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "hasInstallScript": {
+            "value": false,
+            "source": "seed:demo-registry/@demo/fs-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "advisories": {
+            "value": [],
+            "source": "seed:demo-advisories/@demo/fs-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "maintainers": {
+            "value": [
+              "demo-maintainer"
+            ],
+            "source": "seed:demo-registry/@demo/fs-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "provenance": {
+            "value": {
+              "present": true,
+              "predicateType": "https://slsa.dev/provenance/v1"
+            },
+            "source": "seed:demo-attestations/@demo/fs-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "transitiveReach": {
+            "value": {
+              "reach": 3,
+              "graphsMissing": 0
+            },
+            "source": "seed:demo-deps/@demo/fs-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "maintainerChange": {
+            "value": {
+              "status": "history-sufficient",
+              "events": []
+            },
+            "source": "seed:demo-registry/@demo/fs-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "provenanceRegression": {
+            "value": {
+              "status": "no-regression",
+              "snapshotCaptureTime": "2026-11-27T06:00:41.000Z"
+            },
+            "source": "seed:demo-attestations/@demo/fs-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "newInstallScript": {
+            "value": [],
+            "source": "seed:demo-registry/@demo/fs-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "publisherChange": {
+            "value": {
+              "status": "changed",
+              "installed": {
+                "version": "1.9.0",
+                "publisher": "demo-release-bot",
+                "method": "trusted-publisher"
+              },
+              "earlier": {
+                "version": "1.8.2",
+                "publisher": "demo-maintainer",
+                "method": "trusted-publisher"
+              }
+            },
+            "source": "seed:demo-registry/@demo/fs-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "newDependency": {
+            "value": {
+              "status": "compared",
+              "addedCount": 0,
+              "added": []
+            },
+            "source": "seed:demo-registry/@demo/fs-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          }
+        },
+        "usedBy": [
+          {
+            "server": "files",
+            "source": "workspace MCP file"
+          }
+        ]
+      },
+      {
+        "name": "@demo/search-mcp",
+        "version": "0.7.3",
+        "versionSource": "registry-today",
+        "state": "Restless",
+        "reason": "no release in 24 months",
+        "signals": {
+          "lastPublish": {
+            "value": "2024-06-01T08:00:00.000Z",
+            "source": "seed:demo-registry/@demo/search-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "deprecated": {
+            "value": false,
+            "source": "seed:demo-registry/@demo/search-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "hasInstallScript": {
+            "value": false,
+            "source": "seed:demo-registry/@demo/search-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "advisories": {
+            "value": [],
+            "source": "seed:demo-advisories/@demo/search-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "maintainers": {
+            "value": [
+              "demo-maintainer"
+            ],
+            "source": "seed:demo-registry/@demo/search-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "provenance": {
+            "value": {
+              "present": true,
+              "predicateType": "https://slsa.dev/provenance/v1"
+            },
+            "source": "seed:demo-attestations/@demo/search-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "transitiveReach": {
+            "value": {
+              "reach": 3,
+              "graphsMissing": 0
+            },
+            "source": "seed:demo-deps/@demo/search-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "maintainerChange": {
+            "value": {
+              "status": "history-sufficient",
+              "events": []
+            },
+            "source": "seed:demo-registry/@demo/search-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "provenanceRegression": {
+            "value": {
+              "status": "no-regression",
+              "snapshotCaptureTime": "2026-11-27T06:00:41.000Z"
+            },
+            "source": "seed:demo-attestations/@demo/search-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "newInstallScript": {
+            "value": [],
+            "source": "seed:demo-registry/@demo/search-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "publisherChange": {
+            "value": {
+              "status": "same"
+            },
+            "source": "seed:demo-registry/@demo/search-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "newDependency": {
+            "value": {
+              "status": "compared",
+              "addedCount": 0,
+              "added": []
+            },
+            "source": "seed:demo-registry/@demo/search-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          }
+        },
+        "usedBy": [
+          {
+            "server": "search",
+            "source": "Crew app",
+            "app": "demo-app"
+          }
+        ]
+      }
+    ],
+    "notNpm": [
+      {
+        "server": "fetch",
+        "launcher": "uvx",
+        "source": "user MCP file",
+        "label": "not an npm package"
+      },
+      {
+        "server": "local-tools",
+        "launcher": "node",
+        "source": "workspace MCP file",
+        "label": "not an npm package"
+      },
+      {
+        "server": "docs",
+        "launcher": "remote",
+        "source": "user MCP file",
+        "label": "not an npm package"
+      }
+    ],
+    "unresolved": []
+  },
+  {
+    "id": "repo-demo-shop",
+    "kind": "repository",
+    "label": "demo/shop",
+    "status": "ok",
+    "packages": [
+      {
+        "name": "@demo/date-kit",
+        "version": "3.2.0",
+        "versionSource": "lock",
+        "state": "Haunted",
+        "reason": "high advisory open",
+        "signals": {
+          "lastPublish": {
+            "value": "2026-10-02T11:20:00.000Z",
+            "source": "seed:demo-registry/@demo/date-kit",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "deprecated": {
+            "value": false,
+            "source": "seed:demo-registry/@demo/date-kit",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "hasInstallScript": {
+            "value": false,
+            "source": "seed:demo-registry/@demo/date-kit",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "advisories": {
+            "value": [
+              {
+                "id": "DEMO-2026-0042",
+                "severity": "High",
+                "summary": "Seeded advisory for the demo."
+              }
+            ],
+            "source": "seed:demo-advisories/@demo/date-kit",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "maintainers": {
+            "value": [
+              "demo-maintainer"
+            ],
+            "source": "seed:demo-registry/@demo/date-kit",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "provenance": {
+            "value": {
+              "present": true,
+              "predicateType": "https://slsa.dev/provenance/v1"
+            },
+            "source": "seed:demo-attestations/@demo/date-kit",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "transitiveReach": {
+            "value": {
+              "reach": 3,
+              "graphsMissing": 0
+            },
+            "source": "seed:demo-deps/@demo/date-kit",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "maintainerChange": {
+            "value": {
+              "status": "history-sufficient",
+              "events": []
+            },
+            "source": "seed:demo-registry/@demo/date-kit",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "provenanceRegression": {
+            "value": {
+              "status": "no-regression",
+              "snapshotCaptureTime": "2026-11-27T06:00:41.000Z"
+            },
+            "source": "seed:demo-attestations/@demo/date-kit",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "newInstallScript": {
+            "value": [],
+            "source": "seed:demo-registry/@demo/date-kit",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "publisherChange": {
+            "value": {
+              "status": "same"
+            },
+            "source": "seed:demo-registry/@demo/date-kit",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "newDependency": {
+            "value": {
+              "status": "compared",
+              "addedCount": 0,
+              "added": []
+            },
+            "source": "seed:demo-registry/@demo/date-kit",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          }
+        }
+      },
+      {
+        "name": "@demo/left-trim",
+        "version": "1.0.4",
+        "versionSource": "lock",
+        "state": "Dead",
+        "reason": "installed version is deprecated",
+        "signals": {
+          "lastPublish": {
+            "value": "2026-10-02T11:20:00.000Z",
+            "source": "seed:demo-registry/@demo/left-trim",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "deprecated": {
+            "value": true,
+            "source": "seed:demo-registry/@demo/left-trim",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "hasInstallScript": {
+            "value": false,
+            "source": "seed:demo-registry/@demo/left-trim",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "advisories": {
+            "value": [],
+            "source": "seed:demo-advisories/@demo/left-trim",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "maintainers": {
+            "value": [
+              "demo-maintainer"
+            ],
+            "source": "seed:demo-registry/@demo/left-trim",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "provenance": {
+            "value": {
+              "present": true,
+              "predicateType": "https://slsa.dev/provenance/v1"
+            },
+            "source": "seed:demo-attestations/@demo/left-trim",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "transitiveReach": {
+            "value": {
+              "reach": 3,
+              "graphsMissing": 0
+            },
+            "source": "seed:demo-deps/@demo/left-trim",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "maintainerChange": {
+            "value": {
+              "status": "history-sufficient",
+              "events": []
+            },
+            "source": "seed:demo-registry/@demo/left-trim",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "provenanceRegression": {
+            "value": {
+              "status": "no-regression",
+              "snapshotCaptureTime": "2026-11-27T06:00:41.000Z"
+            },
+            "source": "seed:demo-attestations/@demo/left-trim",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "newInstallScript": {
+            "value": [],
+            "source": "seed:demo-registry/@demo/left-trim",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "publisherChange": {
+            "value": {
+              "status": "same"
+            },
+            "source": "seed:demo-registry/@demo/left-trim",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "newDependency": {
+            "value": {
+              "status": "compared",
+              "addedCount": 0,
+              "added": []
+            },
+            "source": "seed:demo-registry/@demo/left-trim",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          }
+        }
+      },
+      {
+        "name": "@demo/colors",
+        "version": "5.1.0",
+        "versionSource": "lock",
+        "state": "Alive",
+        "reason": "no rule matched",
+        "signals": {
+          "lastPublish": {
+            "value": "2026-10-02T11:20:00.000Z",
+            "source": "seed:demo-registry/@demo/colors",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "deprecated": {
+            "value": false,
+            "source": "seed:demo-registry/@demo/colors",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "hasInstallScript": {
+            "value": false,
+            "source": "seed:demo-registry/@demo/colors",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "advisories": {
+            "value": [],
+            "source": "seed:demo-advisories/@demo/colors",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "maintainers": {
+            "value": [
+              "demo-maintainer"
+            ],
+            "source": "seed:demo-registry/@demo/colors",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "provenance": {
+            "value": {
+              "present": true,
+              "predicateType": "https://slsa.dev/provenance/v1"
+            },
+            "source": "seed:demo-attestations/@demo/colors",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "transitiveReach": {
+            "value": {
+              "reach": 3,
+              "graphsMissing": 0
+            },
+            "source": "seed:demo-deps/@demo/colors",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "maintainerChange": {
+            "value": {
+              "status": "history-sufficient",
+              "events": []
+            },
+            "source": "seed:demo-registry/@demo/colors",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "provenanceRegression": {
+            "value": {
+              "status": "no-regression",
+              "snapshotCaptureTime": "2026-11-27T06:00:41.000Z"
+            },
+            "source": "seed:demo-attestations/@demo/colors",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "newInstallScript": {
+            "value": [],
+            "source": "seed:demo-registry/@demo/colors",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "publisherChange": {
+            "value": {
+              "status": "same"
+            },
+            "source": "seed:demo-registry/@demo/colors",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "newDependency": {
+            "value": {
+              "status": "compared",
+              "addedCount": 0,
+              "added": []
+            },
+            "source": "seed:demo-registry/@demo/colors",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          }
+        }
+      },
+      {
+        "name": "@demo/logger",
+        "version": "4.0.2",
+        "versionSource": "lock",
+        "state": "Alive",
+        "reason": "no rule matched",
+        "signals": {
+          "lastPublish": {
+            "value": "2026-10-02T11:20:00.000Z",
+            "source": "seed:demo-registry/@demo/logger",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "deprecated": {
+            "value": false,
+            "source": "seed:demo-registry/@demo/logger",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "hasInstallScript": {
+            "value": false,
+            "source": "seed:demo-registry/@demo/logger",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "advisories": {
+            "value": null,
+            "source": "seed:demo-advisories/@demo/logger",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": false,
+            "reason": "the advisory source did not answer"
+          },
+          "maintainers": {
+            "value": [
+              "demo-maintainer"
+            ],
+            "source": "seed:demo-registry/@demo/logger",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "provenance": {
+            "value": {
+              "present": true,
+              "predicateType": "https://slsa.dev/provenance/v1"
+            },
+            "source": "seed:demo-attestations/@demo/logger",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "transitiveReach": {
+            "value": {
+              "reach": 3,
+              "graphsMissing": 0
+            },
+            "source": "seed:demo-deps/@demo/logger",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "maintainerChange": {
+            "value": {
+              "status": "history-sufficient",
+              "events": []
+            },
+            "source": "seed:demo-registry/@demo/logger",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "provenanceRegression": {
+            "value": {
+              "status": "no-regression",
+              "snapshotCaptureTime": "2026-11-27T06:00:41.000Z"
+            },
+            "source": "seed:demo-attestations/@demo/logger",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "newInstallScript": {
+            "value": [],
+            "source": "seed:demo-registry/@demo/logger",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "publisherChange": {
+            "value": {
+              "status": "same"
+            },
+            "source": "seed:demo-registry/@demo/logger",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          },
+          "newDependency": {
+            "value": {
+              "status": "compared",
+              "addedCount": 0,
+              "added": []
+            },
+            "source": "seed:demo-registry/@demo/logger",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true
+          }
+        }
+      }
+    ]
+  }
+]

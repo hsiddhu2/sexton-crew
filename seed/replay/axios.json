@@ -1,0 +1,201 @@
+{
+  "report": {
+    "generatedAt": "2026-03-31T03:29:00.000Z",
+    "packages": [
+      {
+        "name": "axios",
+        "installedVersion": "1.14.0",
+        "state": "Alive",
+        "stateReason": "no rule matched",
+        "signals": {
+          "lastPublish": {
+            "value": "2026-03-27T19:01:40.915Z",
+            "source": "https://registry.npmjs.org/axios",
+            "fetchedAt": "2026-03-31T03:29:00.000Z",
+            "available": true
+          },
+          "deprecated": {
+            "value": null,
+            "source": "https://www.trendmicro.com/en_us/research/26/c/axios-npm-package-compromised.html",
+            "fetchedAt": "2026-03-31T03:29:00.000Z",
+            "available": false,
+            "reason": "not in public reports"
+          },
+          "hasInstallScript": {
+            "value": null,
+            "source": "https://www.trendmicro.com/en_us/research/26/c/axios-npm-package-compromised.html",
+            "fetchedAt": "2026-03-31T03:29:00.000Z",
+            "available": false,
+            "reason": "not in public reports"
+          },
+          "advisories": {
+            "value": null,
+            "source": "https://www.trendmicro.com/en_us/research/26/c/axios-npm-package-compromised.html",
+            "fetchedAt": "2026-03-31T03:29:00.000Z",
+            "available": false,
+            "reason": "not in public reports"
+          },
+          "maintainers": {
+            "value": null,
+            "source": "https://www.trendmicro.com/en_us/research/26/c/axios-npm-package-compromised.html",
+            "fetchedAt": "2026-03-31T03:29:00.000Z",
+            "available": false,
+            "reason": "not in public reports"
+          },
+          "provenance": {
+            "value": {
+              "present": true,
+              "predicateType": null
+            },
+            "source": "https://docs.npmjs.com/trusted-publishers",
+            "fetchedAt": "2026-03-31T03:29:00.000Z",
+            "available": true
+          },
+          "transitiveReach": {
+            "value": null,
+            "source": "https://www.trendmicro.com/en_us/research/26/c/axios-npm-package-compromised.html",
+            "fetchedAt": "2026-03-31T03:29:00.000Z",
+            "available": false,
+            "reason": "not in public reports"
+          },
+          "maintainerChange": {
+            "value": null,
+            "source": "https://www.trendmicro.com/en_us/research/26/c/axios-npm-package-compromised.html",
+            "fetchedAt": "2026-03-31T03:29:00.000Z",
+            "available": false,
+            "reason": "not in public reports"
+          },
+          "provenanceRegression": {
+            "value": {
+              "status": "no-regression",
+              "snapshotCaptureTime": "2026-03-27T19:01:40.915Z"
+            },
+            "source": "https://docs.npmjs.com/trusted-publishers",
+            "fetchedAt": "2026-03-31T03:29:00.000Z",
+            "available": true
+          },
+          "newInstallScript": {
+            "value": null,
+            "source": "https://www.trendmicro.com/en_us/research/26/c/axios-npm-package-compromised.html",
+            "fetchedAt": "2026-03-31T03:29:00.000Z",
+            "available": false,
+            "reason": "not in public reports"
+          },
+          "publisherChange": {
+            "value": null,
+            "source": "https://www.trendmicro.com/en_us/research/26/c/axios-npm-package-compromised.html",
+            "fetchedAt": "2026-03-31T03:29:00.000Z",
+            "available": false,
+            "reason": "not in public reports"
+          },
+          "newDependency": {
+            "value": null,
+            "source": "https://www.trendmicro.com/en_us/research/26/c/axios-npm-package-compromised.html",
+            "fetchedAt": "2026-03-31T03:29:00.000Z",
+            "available": false,
+            "reason": "not in public reports"
+          }
+        },
+        "missingSignals": [
+          "deprecated",
+          "hasInstallScript",
+          "advisories",
+          "maintainers",
+          "transitiveReach",
+          "maintainerChange",
+          "newInstallScript",
+          "publisherChange",
+          "newDependency"
+        ]
+      }
+    ]
+  },
+  "policy": {
+    "source": "default",
+    "pass": true,
+    "rules": [
+      {
+        "index": 0,
+        "type": "forbid_state",
+        "pass": true,
+        "failures": [],
+        "unevaluated": [],
+        "notFound": []
+      }
+    ]
+  },
+  "remediations": [],
+  "actions": {
+    "remediate": false
+  },
+  "timelines": {
+    "axios": {
+      "installed": "1.14.0",
+      "coveredFrom": null,
+      "segments": [
+        {
+          "from": "2026-03-30T23:21:58.168Z",
+          "state": "Alive",
+          "reason": "no rule matched",
+          "ghost": false,
+          "version": "1.14.0"
+        },
+        {
+          "from": "2026-03-31T00:21:58.168Z",
+          "state": "Possessed",
+          "reason": "provenance regression: 1.14.1 has no provenance, 1.14.0 had it",
+          "ghost": false,
+          "version": "1.14.1"
+        },
+        {
+          "from": "2026-03-31T03:29:00.000Z",
+          "state": "Alive",
+          "reason": "no rule matched",
+          "ghost": false,
+          "version": "1.14.0"
+        }
+      ]
+    }
+  },
+  "replay": {
+    "id": "axios",
+    "title": "Replay: axios npm compromise, 31 March 2026",
+    "summary": "axios 1.14.1 was published by hand from a compromised maintainer account, with no provenance, and it added the dependency plain-crypto-js 4.2.1, whose postinstall ran the payload. plain-crypto-js 4.2.1 was published 22 minutes before axios 1.14.1. npm removed 1.14.1 at about 03:29 UTC, so a fresh install resolves 1.14.0 again. Sexton marks 1.14.1 Possessed because provenance regressed.",
+    "sources": [
+      {
+        "label": "Trend Micro: axios npm package compromised",
+        "url": "https://www.trendmicro.com/en_us/research/26/c/axios-npm-package-compromised.html"
+      },
+      {
+        "label": "CSA Singapore advisory AD-2026-002",
+        "url": "https://www.csa.gov.sg/alerts-and-advisories/advisories/ad-2026-002/"
+      },
+      {
+        "label": "npm docs: trusted publishers",
+        "url": "https://docs.npmjs.com/trusted-publishers"
+      },
+      {
+        "label": "npm registry: axios",
+        "url": "https://registry.npmjs.org/axios"
+      }
+    ],
+    "steps": [
+      {
+        "title": "A normal day",
+        "happened": "axios 1.14.0 is the current release. It was published by GitHub Actions through npm's trusted publishing, so it carries provenance.",
+        "shows": "Nothing to flag. The grave is Alive."
+      },
+      {
+        "title": "A poisoned release appears",
+        "happened": "An attacker publishes axios 1.14.1 by hand from the lead maintainer's npm account, with a stolen access token. It adds a new dependency, plain-crypto-js 4.2.1, whose postinstall script installs a remote access trojan.",
+        "shows": "The grave turns Possessed. 1.14.0 had provenance and 1.14.1 has none. That drop is the warning."
+      },
+      {
+        "title": "npm removes the bad release",
+        "happened": "About three hours after it appeared, npm removes 1.14.1. A fresh install gets 1.14.0 again.",
+        "shows": "The grave is Alive again. A machine that installed 1.14.1 in those hours should still be treated as compromised."
+      }
+    ],
+    "why": "axios is a JavaScript HTTP client with over 100 million downloads a week on npm. An attacker who took over its lead maintainer's npm account published a version that exists only on npm, with no matching code on GitHub. The new dependency's install script left a remote access trojan on macOS, Windows and Linux machines, then erased its own traces. Anyone who installed it is told to assume compromise and rotate every credential."
+  }
+}

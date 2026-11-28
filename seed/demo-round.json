@@ -1,0 +1,21 @@
+{
+  "label": "Demo data",
+  "steps": [
+    {
+      "at": "06:00:41",
+      "text": "Rounds start. Two targets: Workspace and demo/shop."
+    },
+    {
+      "at": "06:01:10",
+      "text": "Workspace: 3 npm packages scanned from a throwaway folder. fetch, local-tools and docs are not npm packages and are not scanned."
+    },
+    {
+      "at": "06:03:12",
+      "text": "5 changes found. 3 pass the gate. 1 is kept quiet by a waiver. The Judge is woken."
+    },
+    {
+      "at": "06:04:30",
+      "text": "The Brief is stored: one alarm, one watch, one ignore."
+    }
+  ]
+}

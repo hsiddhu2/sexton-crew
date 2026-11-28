@@ -251,7 +251,7 @@ def run_round(env, config, decision, repos, cap_lines, history):
         "material": len(gated["material"]),
         "keptQuiet": len(gated["keptQuiet"]),
         "leftOut": gated["leftOut"],
-        "ignored": gated["ignored"],
+        "notMaterial": gated["ignored"],
         "unreadSignals": unread_signals,
     }
     wakes = bool(gated["material"])
@@ -273,7 +273,7 @@ def run_round(env, config, decision, repos, cap_lines, history):
         "material": [c["id"] for c in gated["material"]],
         "keptQuiet": gated["keptQuiet"],
         "leftOut": gated["leftOut"],
-        "ignored": gated["ignored"],
+        "notMaterial": gated["ignored"],
     }
     if wakes:
         files["judge-input.json"] = {

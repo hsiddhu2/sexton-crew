@@ -838,6 +838,11 @@ export async function handle(ctx, req) {
     match = /^\/replay\/(axios|keyv)$/.exec(route);
     if (method === "GET" && match) return reply(200, await readJson(ctx.fsp, path.join(ctx.seedDir, "replay", `${match[1]}.json`)));
     if (method === "POST" && route === "/rounds/request") {
+      const { config } = await loadConfig(ctx);
+      if (config.demoMode) {
+        // Demo mode: replay the seeded Round. Nothing is written and nothing is started.
+        return reply(200, { demo: true, label: "Demo data", requested: false, round: await readJson(ctx.fsp, path.join(ctx.seedDir, "demo-round.json")) });
+      }
       await writeAtomic(ctx.fsp, path.join(ctx.lay.runtime, "request.json"), JSON.stringify({ requestedAt: new Date(ctx.now()).toISOString() }) + "\n");
       return reply(202, { requested: true });
     }

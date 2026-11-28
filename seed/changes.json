@@ -1,0 +1,203 @@
+{
+  "schema": 1,
+  "night": "2026-11-27",
+  "roundId": "2026-11-27-1",
+  "changes": [
+    {
+      "id": "5cbe354dbc946dbc59714e3f3eeb02da3230820ff2500d191efa2db7c1e31acd",
+      "target": "workspace",
+      "targetKind": "workspace",
+      "package": "@demo/notes-mcp",
+      "kind": "new-install-script",
+      "from": "2.4.0",
+      "to": "2.4.1",
+      "state": "Possessed",
+      "possessing": true,
+      "severity": null,
+      "triage": {
+        "severity": 0,
+        "reach": 3
+      },
+      "signals": [
+        {
+          "name": "newInstallScript",
+          "source": "seed:demo-registry/@demo/notes-mcp",
+          "fetchedAt": "2026-11-27T06:00:41.000Z",
+          "available": true,
+          "value": [
+            {
+              "version": "2.4.1",
+              "publishTime": "2026-11-26T22:14:00.000Z"
+            }
+          ]
+        },
+        {
+          "name": "hasInstallScript",
+          "source": "seed:demo-registry/@demo/notes-mcp",
+          "fetchedAt": "2026-11-27T06:00:41.000Z",
+          "available": true,
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "37b189e0fd768f671ecd2ffa87147050b7eb03ab5aeb7af8e6a3ff26cb100f5c",
+      "target": "workspace",
+      "targetKind": "workspace",
+      "package": "@demo/fs-mcp",
+      "kind": "publisher-change",
+      "from": "1.8.2",
+      "to": "1.9.0",
+      "state": "Alive",
+      "possessing": false,
+      "severity": null,
+      "triage": {
+        "severity": 0,
+        "reach": 3
+      },
+      "signals": [
+        {
+          "name": "publisherChange",
+          "source": "seed:demo-registry/@demo/fs-mcp",
+          "fetchedAt": "2026-11-27T06:00:41.000Z",
+          "available": true,
+          "value": {
+            "status": "changed",
+            "installed": {
+              "version": "1.9.0",
+              "publisher": "demo-release-bot",
+              "method": "trusted-publisher"
+            },
+            "earlier": {
+              "version": "1.8.2",
+              "publisher": "demo-maintainer",
+              "method": "trusted-publisher"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "cbf95b1721bff44baf2791d0804ee7c3366acba1a62754f25b037d29086527cb",
+      "target": "repo-demo-shop",
+      "targetKind": "repository",
+      "package": "@demo/date-kit",
+      "kind": "advisory-added",
+      "from": null,
+      "to": "DEMO-2026-0042",
+      "state": "Haunted",
+      "possessing": false,
+      "severity": "High",
+      "triage": {
+        "severity": 4,
+        "reach": 3
+      },
+      "signals": [
+        {
+          "name": "advisories",
+          "source": "seed:demo-advisories/@demo/date-kit",
+          "fetchedAt": "2026-11-27T06:00:41.000Z",
+          "available": true,
+          "value": [
+            {
+              "id": "DEMO-2026-0042",
+              "severity": "High",
+              "summary": "Seeded advisory for the demo."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "21793b87406683908bfb7950bd026434b5af438c56617d18cc346ac9793809ff",
+      "target": "repo-demo-shop",
+      "targetKind": "repository",
+      "package": "@demo/colors",
+      "kind": "version-changed",
+      "from": "5.0.9",
+      "to": "5.1.0",
+      "state": "Alive",
+      "possessing": false,
+      "severity": null,
+      "triage": {
+        "severity": 0,
+        "reach": 3
+      },
+      "signals": [
+        {
+          "name": "lastPublish",
+          "source": "seed:demo-registry/@demo/colors",
+          "fetchedAt": "2026-11-27T06:00:41.000Z",
+          "available": true,
+          "value": "2026-10-02T11:20:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "188deb05fbb42cca133f9fbd3f228b5d843887764a26197115e73d02826ea5ec",
+      "target": "workspace",
+      "targetKind": "workspace",
+      "package": "@demo/search-mcp",
+      "kind": "version-changed",
+      "from": "0.7.2",
+      "to": "0.7.3",
+      "state": "Restless",
+      "possessing": false,
+      "severity": null,
+      "triage": {
+        "severity": 0,
+        "reach": 3
+      },
+      "signals": [
+        {
+          "name": "lastPublish",
+          "source": "seed:demo-registry/@demo/search-mcp",
+          "fetchedAt": "2026-11-27T06:00:41.000Z",
+          "available": true,
+          "value": "2024-06-01T08:00:00.000Z"
+        }
+      ]
+    }
+  ],
+  "material": [
+    "5cbe354dbc946dbc59714e3f3eeb02da3230820ff2500d191efa2db7c1e31acd",
+    "37b189e0fd768f671ecd2ffa87147050b7eb03ab5aeb7af8e6a3ff26cb100f5c",
+    "cbf95b1721bff44baf2791d0804ee7c3366acba1a62754f25b037d29086527cb"
+  ],
+  "keptQuiet": [
+    {
+      "change": {
+        "id": "188deb05fbb42cca133f9fbd3f228b5d843887764a26197115e73d02826ea5ec",
+        "target": "workspace",
+        "targetKind": "workspace",
+        "package": "@demo/search-mcp",
+        "kind": "version-changed",
+        "from": "0.7.2",
+        "to": "0.7.3",
+        "state": "Restless",
+        "possessing": false,
+        "severity": null,
+        "triage": {
+          "severity": 0,
+          "reach": 3
+        },
+        "signals": [
+          {
+            "name": "lastPublish",
+            "source": "seed:demo-registry/@demo/search-mcp",
+            "fetchedAt": "2026-11-27T06:00:41.000Z",
+            "available": true,
+            "value": "2024-06-01T08:00:00.000Z"
+          }
+        ]
+      },
+      "waiver": {
+        "id": "demo-waiver-1",
+        "reason": "Known slow project. Checked by hand on 20 November.",
+        "expiresAt": "2026-12-15T00:00:00Z"
+      }
+    }
+  ],
+  "leftOut": 0,
+  "notMaterial": 1
+}

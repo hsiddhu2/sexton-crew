@@ -1,0 +1,26 @@
+[
+  {
+    "at": "2026-11-26T06:02:55Z",
+    "level": "info",
+    "text": "Round 2026-11-26-1 (scheduled) complete. Night 2026-11-26. Targets scanned: 2. Changes found: 0. Material changes: 0. Judge: not woken.",
+    "source": "round"
+  },
+  {
+    "at": "2026-11-27T06:00:41Z",
+    "level": "info",
+    "text": "Workspace: 3 npm package(s) to scan. 3 server(s) not an npm package, not scanned.",
+    "source": "round"
+  },
+  {
+    "at": "2026-11-27T06:03:12Z",
+    "level": "info",
+    "text": "Round 2026-11-27-1 (scheduled) complete. Night 2026-11-27. Targets scanned: 2. Changes found: 5. Material changes: 3. Judge: woken.",
+    "source": "round"
+  },
+  {
+    "at": "2026-11-27T06:04:30Z",
+    "level": "info",
+    "text": "The Judge's Brief for round 2026-11-27-1 was stored.",
+    "source": "writer"
+  }
+]
