@@ -1,0 +1,916 @@
+// The Writer. The one process that writes the protected folders (evidence, snapshots, config).
+// Node standard library only. No package.json. Requirements 18.3, 18.4, 18.5, 6.6, 8.5, 8.7, 8.8.
+import fsDefault from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import crypto from "node:crypto";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+export const APP_NAME = "sexton-vigil";
+export const DAY_MS = 24 * 60 * 60 * 1000;
+export const RETENTION_DAYS = 90;
+export const JUDGE_TIMEOUT_MS = 30 * 60 * 1000;
+export const MAX_BRIEF_BYTES = 64 * 1024;
+export const MAX_FILE_BYTES = 5 * 1024 * 1024;
+export const MAX_FILES = 100;
+export const MAX_NIGHTLOG = 5000;
+export const SETTLE_MS = 3000;
+
+// What a Round may put in a staged batch. Anything else is refused.
+export const ALLOWED_NAMES = [
+  /^scan-[a-z0-9][a-z0-9._-]{0,63}\.json$/,
+  /^snapshot\.json$/,
+  /^changes\.json$/,
+  /^nightlog\.json$/,
+  /^judge-input\.json$/,
+  /^brief\.json$/,
+];
+export const BATCH_ID = /^(\d{4}-\d{2}-\d{2}-\d{1,4}|log-[a-z0-9-]{1,60})$/;
+const SHA256 = /^[0-9a-f]{64}$/;
+const VERDICTS = ["alarm", "watch", "ignore"];
+
+export class RejectError extends Error {}
+
+export function allowedName(name) {
+  return typeof name === "string" && ALLOWED_NAMES.some((pattern) => pattern.test(name));
+}
+
+export function sha256(data) {
+  return crypto.createHash("sha256").update(data).digest("hex");
+}
+
+export function layout(dataDir) {
+  const p = (...parts) => path.join(dataDir, ...parts);
+  return {
+    dataDir,
+    evidence: p("evidence"),
+    snapshots: p("snapshots"),
+    config: p("config"),
+    staging: p("staging"),
+    rejected: p("staging", "rejected"),
+    runtime: p("runtime"),
+    configFile: p("config", "config.json"),
+    waiversFile: p("config", "waivers.json"),
+    nightlog: p("snapshots", "nightlog.jsonl"),
+  };
+}
+
+export function resolveDataDir(env = process.env, here = path.dirname(fileURLToPath(import.meta.url))) {
+  if (env.VIGIL_DATA_DIR) return env.VIGIL_DATA_DIR;
+  if (env.KIROCREW_HOME && env.KIROCREW_APP_NAME) return path.join(env.KIROCREW_HOME, "apps", env.KIROCREW_APP_NAME, "data");
+  return path.join(here, "..", "data");
+}
+
+// ---------------------------------------------------------------- file helpers
+
+export async function exists(fsp, file) {
+  try {
+    await fsp.stat(file);
+    return true;
+  } catch (error) {
+    if (error && error.code === "ENOENT") return false;
+    throw error;
+  }
+}
+
+export async function readJson(fsp, file, fallback = undefined) {
+  let text;
+  try {
+    text = await fsp.readFile(file, "utf8");
+  } catch (error) {
+    if (error && error.code === "ENOENT" && fallback !== undefined) return fallback;
+    throw error;
+  }
+  return JSON.parse(text);
+}
+
+let tmpCounter = 0;
+export const TMP_PREFIX = ".tmp-";
+
+// Write to a temporary name in the same folder, then rename. A reader sees the old file or the whole new one.
+export async function writeAtomic(fsp, file, data) {
+  const dir = path.dirname(file);
+  await fsp.mkdir(dir, { recursive: true });
+  tmpCounter += 1;
+  const tmp = path.join(dir, `${TMP_PREFIX}${process.pid}-${tmpCounter}-${crypto.randomBytes(4).toString("hex")}-${path.basename(file)}`);
+  await fsp.writeFile(tmp, data);
+  await fsp.rename(tmp, file);
+}
+
+async function listDir(fsp, dir) {
+  try {
+    return await fsp.readdir(dir);
+  } catch (error) {
+    if (error && error.code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+// Remove leftover temporary files after a crash. Returns the number removed.
+export async function recoverTemps(fsp, lay) {
+  let removed = 0;
+  const walk = async (dir, depth) => {
+    for (const name of await listDir(fsp, dir)) {
+      const full = path.join(dir, name);
+      if (name.startsWith(TMP_PREFIX)) {
+        await fsp.rm(full, { force: true });
+        removed += 1;
+      } else if (depth < 3) {
+        let stat;
+        try {
+          stat = await fsp.stat(full);
+        } catch {
+          continue;
+        }
+        if (stat.isDirectory()) await walk(full, depth + 1);
+      }
+    }
+  };
+  for (const dir of [lay.evidence, lay.snapshots, lay.config, lay.staging, lay.runtime]) await walk(dir, 0);
+  return removed;
+}
+
+// ---------------------------------------------------------------- night log
+
+export async function appendNightlog(fsp, lay, entries) {
+  let lines = [];
+  try {
+    lines = (await fsp.readFile(lay.nightlog, "utf8")).split("\n").filter(Boolean);
+  } catch (error) {
+    if (!error || error.code !== "ENOENT") throw error;
+  }
+  const seen = new Set();
+  for (const line of lines) {
+    try {
+      const id = JSON.parse(line).id;
+      if (id) seen.add(id);
+    } catch {
+      // A damaged line is kept as it is and never matches an id.
+    }
+  }
+  let added = 0;
+  for (const entry of entries) {
+    if (entry.id && seen.has(entry.id)) continue;
+    lines.push(JSON.stringify(entry));
+    if (entry.id) seen.add(entry.id);
+    added += 1;
+  }
+  if (added === 0) return 0;
+  if (lines.length > MAX_NIGHTLOG) lines = lines.slice(lines.length - MAX_NIGHTLOG);
+  await writeAtomic(fsp, lay.nightlog, lines.join("\n") + "\n");
+  return added;
+}
+
+export function cleanLine(text, max = 400) {
+  return String(text ?? "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .slice(0, max);
+}
+
+function writerLine(now, level, text, id) {
+  const entry = { at: new Date(now).toISOString(), level, text: cleanLine(text), source: "writer" };
+  if (id) entry.id = id;
+  return entry;
+}
+
+// ---------------------------------------------------------------- manifest and batch checks
+
+export function checkManifest(manifest, id) {
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) throw new RejectError("manifest is not an object");
+  if (manifest.batch !== id) throw new RejectError("manifest names another batch");
+  const files = manifest.files;
+  if (!Array.isArray(files) || files.length === 0 || files.length > MAX_FILES) throw new RejectError("manifest file list is missing or too long");
+  const seen = new Set();
+  for (const file of files) {
+    if (!file || typeof file !== "object") throw new RejectError("manifest entry is not an object");
+    if (!allowedName(file.name)) throw new RejectError("file name is not allowed");
+    if (seen.has(file.name)) throw new RejectError("duplicate file name");
+    seen.add(file.name);
+    if (typeof file.sha256 !== "string" || !SHA256.test(file.sha256)) throw new RejectError("bad digest in manifest");
+    if (!Number.isInteger(file.size) || file.size < 0 || file.size > MAX_FILE_BYTES) throw new RejectError("bad size in manifest");
+  }
+  return files;
+}
+
+function parseJsonBytes(bytes, label) {
+  try {
+    return JSON.parse(bytes.toString("utf8"));
+  } catch {
+    throw new RejectError(`${label} is not valid JSON`);
+  }
+}
+
+const NIGHT = /^\d{4}-\d{2}-\d{2}$/;
+
+// Order round ids by night, then by the number after it, so round 10 follows round 9.
+export function compareIds(a, b) {
+  const [na, ra] = [a.slice(0, 10), Number(a.slice(11)) || 0];
+  const [nb, rb] = [b.slice(0, 10), Number(b.slice(11)) || 0];
+  if (na !== nb) return na < nb ? -1 : 1;
+  return ra - rb;
+}
+
+function idOfFile(name, prefix) {
+  return name.slice(prefix.length, -".json".length);
+}
+
+export function nightOfBatch(id) {
+  return id.startsWith("log-") ? null : id.slice(0, 10);
+}
+
+function validateContent(name, value, id) {
+  const night = nightOfBatch(id);
+  if (name === "snapshot.json") {
+    if (!value || value.schema !== 1 || !Array.isArray(value.targets)) throw new RejectError("snapshot has no schema 1 or targets");
+    if (night && value.night !== night) throw new RejectError("snapshot night does not match the batch");
+  } else if (name === "nightlog.json") {
+    if (!Array.isArray(value) || value.length > 500) throw new RejectError("night log is not a short list");
+    for (const entry of value) {
+      if (!entry || typeof entry.text !== "string" || typeof entry.at !== "string") throw new RejectError("night log entry has no text or time");
+    }
+  } else if (name === "judge-input.json") {
+    if (!value || !Array.isArray(value.changes) || !NIGHT.test(value.night || "")) throw new RejectError("judge input has no changes or night");
+    if (night && value.night !== night) throw new RejectError("judge input night does not match the batch");
+  } else if (name === "changes.json") {
+    if (!value || !Array.isArray(value.changes)) throw new RejectError("changes file has no list");
+  } else if (name === "brief.json") {
+    templateBriefProblem(value, night);
+  } else if (!value || typeof value !== "object") {
+    throw new RejectError("scan file is not an object");
+  }
+}
+
+export function templateBriefProblem(value, night) {
+  if (!value || typeof value !== "object") throw new RejectError("brief is not an object");
+  if (value.writtenBy !== "template") throw new RejectError("a staged brief must be a template brief");
+  if (!Array.isArray(value.entries) || value.entries.length !== 0) throw new RejectError("a template brief has no entries");
+  if (typeof value.summary !== "string" || value.summary.length > 4000) throw new RejectError("template summary is missing or too long");
+  if (night && value.night !== night) throw new RejectError("brief night does not match the batch");
+}
+
+function destinationOf(lay, id, name) {
+  if (name === "snapshot.json") return path.join(lay.snapshots, `snapshot-${id}.json`);
+  if (name === "changes.json") return path.join(lay.snapshots, `changes-${id}.json`);
+  if (name === "brief.json") return path.join(lay.snapshots, `brief-${id}.json`);
+  return path.join(lay.evidence, id, name);
+}
+
+function normalizeTemplateBrief(value, id) {
+  return {
+    schema: 1,
+    night: value.night,
+    roundId: id,
+    writtenBy: "template",
+    finishedAt: typeof value.finishedAt === "string" ? value.finishedAt.slice(0, 40) : null,
+    roundStatus: typeof value.roundStatus === "string" ? value.roundStatus.slice(0, 40) : null,
+    counts: value.counts && typeof value.counts === "object" ? value.counts : {},
+    entries: [],
+    summary: value.summary,
+    keptQuiet: Array.isArray(value.keptQuiet) ? value.keptQuiet.slice(0, 100) : [],
+    leftOut: Number.isInteger(value.leftOut) ? value.leftOut : 0,
+    notes: [],
+  };
+}
+
+// ---------------------------------------------------------------- promotion
+
+// Promote one staged batch. Returns "promoted", "skipped" (not ready) or "rejected".
+export async function promoteBatch(ctx, id) {
+  const { fsp, lay } = ctx;
+  const dir = path.join(lay.staging, id);
+  if (!BATCH_ID.test(id)) return "skipped";
+  if (!(await exists(fsp, path.join(dir, "READY")))) return "skipped";
+  const marker = path.join(lay.snapshots, `${id}.promoted`);
+  try {
+    if (await exists(fsp, marker)) {
+      await cleanupBatch(ctx, id, null);
+      return "skipped";
+    }
+    let manifest;
+    try {
+      manifest = JSON.parse(await fsp.readFile(path.join(dir, "manifest.json"), "utf8"));
+    } catch (error) {
+      if (error && error.code === "ENOENT") throw new RejectError("manifest.json is missing");
+      throw new RejectError("manifest.json is not valid JSON");
+    }
+    const files = checkManifest(manifest, id);
+    const listed = new Set(files.map((file) => file.name));
+    for (const name of await fsp.readdir(dir)) {
+      if (name === "READY" || name === "manifest.json" || name.startsWith(TMP_PREFIX)) continue;
+      if (!listed.has(name)) throw new RejectError("a staged file is not in the manifest");
+    }
+    const loaded = [];
+    for (const file of files) {
+      let bytes;
+      try {
+        bytes = await fsp.readFile(path.join(dir, file.name));
+      } catch (error) {
+        if (error && error.code === "ENOENT") throw new RejectError("a listed file is missing");
+        throw error;
+      }
+      if (bytes.length !== file.size) throw new RejectError("a file size differs from the manifest");
+      if (sha256(bytes) !== file.sha256) throw new RejectError("a file digest differs from the manifest");
+      const value = parseJsonBytes(bytes, file.name);
+      validateContent(file.name, value, id);
+      loaded.push({ name: file.name, bytes, value });
+    }
+    // Check every destination before the first write, so a refusal leaves nothing half done.
+    for (const item of loaded) {
+      if (item.name === "nightlog.json") continue;
+      const target = destinationOf(lay, id, item.name);
+      const toWrite = item.name === "brief.json" ? Buffer.from(JSON.stringify(normalizeTemplateBrief(item.value, id), null, 2) + "\n") : item.bytes;
+      item.out = toWrite;
+      let current;
+      try {
+        current = await fsp.readFile(target);
+      } catch (error) {
+        if (error && error.code === "ENOENT") continue;
+        throw error;
+      }
+      if (sha256(current) === sha256(toWrite)) {
+        item.same = true;
+        continue;
+      }
+      const age = ctx.now() - (await fsp.stat(target)).mtimeMs;
+      if (age < RETENTION_DAYS * DAY_MS) throw new RejectError("a stored file of this Round already exists with other content");
+    }
+    for (const item of loaded) {
+      if (item.name === "nightlog.json" || item.same) continue;
+      await writeAtomic(fsp, destinationOf(lay, id, item.name), item.out);
+    }
+    const logItem = loaded.find((item) => item.name === "nightlog.json");
+    if (logItem) {
+      const entries = logItem.value.map((entry, index) => ({
+        id: `${id}:${index}`,
+        at: cleanLine(entry.at, 40),
+        level: ["info", "warn", "error"].includes(entry.level) ? entry.level : "info",
+        text: cleanLine(entry.text),
+        roundId: id.startsWith("log-") ? null : id,
+        source: "round",
+      }));
+      await appendNightlog(fsp, lay, entries);
+    }
+    await writeAtomic(fsp, marker, JSON.stringify({ id, promotedAt: new Date(ctx.now()).toISOString(), files: loaded.map((i) => i.name) }) + "\n");
+    await cleanupBatch(ctx, id, loaded.map((i) => i.name));
+    return "promoted";
+  } catch (error) {
+    if (!(error instanceof RejectError)) throw error;
+    await rejectBatch(ctx, id, error.message);
+    return "rejected";
+  }
+}
+
+async function cleanupBatch(ctx, id, names) {
+  const { fsp, lay } = ctx;
+  const dir = path.join(lay.staging, id);
+  const remove = names ?? (await listDir(fsp, dir)).filter((n) => n === "READY" || n === "manifest.json" || allowedName(n));
+  for (const name of [...remove, "READY", "manifest.json"]) await fsp.rm(path.join(dir, name), { force: true });
+  if (id.startsWith("log-")) await fsp.rm(dir, { recursive: true, force: true });
+}
+
+async function rejectBatch(ctx, id, reason) {
+  const { fsp, lay } = ctx;
+  const from = path.join(lay.staging, id);
+  const to = path.join(lay.rejected, `${id}-${ctx.now()}`);
+  await fsp.mkdir(lay.rejected, { recursive: true });
+  await fsp.rename(from, to);
+  await appendNightlog(fsp, lay, [writerLine(ctx.now(), "error", `Round ${id} was refused: ${reason}.`, `writer-reject:${id}:${ctx.now()}`)]);
+}
+
+export async function promoteAll(ctx) {
+  const results = {};
+  for (const name of await listDir(ctx.fsp, ctx.lay.staging)) {
+    if (name === "rejected" || !BATCH_ID.test(name)) continue;
+    results[name] = await promoteBatch(ctx, name);
+  }
+  return results;
+}
+
+// ---------------------------------------------------------------- briefs
+
+export function wordCount(text) {
+  return String(text).trim().split(/\s+/).filter(Boolean).length;
+}
+
+function iso(value) {
+  return typeof value === "string" && value.length <= 40 && !Number.isNaN(Date.parse(value));
+}
+
+// Build the stored Brief from the changes the gate sent and what the Judge wrote.
+// Entries that do not check out are shown "not judged". The verdict and the proof always come from a valid Judge entry.
+export function buildBrief({ judgeInput, candidate, now, writtenBy, reason }) {
+  const changes = judgeInput.changes;
+  const byId = new Map(changes.map((change) => [change.id, change]));
+  const notes = [];
+  const accepted = new Map();
+  if (candidate && typeof candidate === "object" && Array.isArray(candidate.entries)) {
+    for (const raw of candidate.entries.slice(0, 200)) {
+      const problem = entryProblem(raw, byId, accepted);
+      if (problem) {
+        notes.push(problem);
+        continue;
+      }
+      accepted.set(raw.changeId, raw);
+    }
+  }
+  const entries = changes.map((change) => {
+    const base = { changeId: change.id, target: change.target, package: change.package, kind: change.kind, from: change.from ?? null, to: change.to ?? null };
+    const good = accepted.get(change.id);
+    if (good) {
+      return { ...base, verdict: good.verdict, reason: good.reason, signal: good.signal, sourceUrl: good.sourceUrl, fetchedAt: good.fetchedAt };
+    }
+    return { ...base, verdict: "not-judged", reason: reason || "The Judge gave no usable entry for this change.", signal: null, sourceUrl: null, fetchedAt: null };
+  });
+  let summary = "";
+  if (candidate && typeof candidate.summary === "string" && wordCount(candidate.summary) <= 400 && candidate.summary.length <= 4000) summary = candidate.summary;
+  else if (candidate && candidate.summary !== undefined) notes.push("The summary was missing, not text or longer than 400 words, so it was left out.");
+  const judged = entries.filter((e) => e.verdict !== "not-judged").length;
+  if (!summary) summary = judged === 0 ? `${entries.length} material change(s) are shown as not judged.` : `${judged} of ${entries.length} material change(s) were judged.`;
+  return {
+    schema: 1,
+    night: judgeInput.night,
+    roundId: judgeInput.roundId,
+    writtenBy,
+    finishedAt: (judgeInput.round && judgeInput.round.endedAt) || null,
+    roundStatus: (judgeInput.round && judgeInput.round.status) || null,
+    counts: judgeInput.counts || {},
+    entries,
+    summary,
+    keptQuiet: Array.isArray(judgeInput.keptQuiet) ? judgeInput.keptQuiet : [],
+    leftOut: Number.isInteger(judgeInput.leftOut) ? judgeInput.leftOut : 0,
+    notes,
+    writtenAt: new Date(now).toISOString(),
+  };
+}
+
+function entryProblem(raw, byId, accepted) {
+  if (!raw || typeof raw !== "object") return "An entry was not an object.";
+  const change = typeof raw.changeId === "string" ? byId.get(raw.changeId) : undefined;
+  if (!change) return "An entry named a change that was not sent.";
+  if (accepted.has(raw.changeId)) return "A second entry named the same change.";
+  if (!VERDICTS.includes(raw.verdict)) return "An entry had no valid verdict.";
+  if (typeof raw.reason !== "string" || raw.reason.length < 1 || raw.reason.length > 400) return "An entry reason was empty or longer than 400 characters.";
+  if (typeof raw.signal !== "string" || typeof raw.sourceUrl !== "string" || typeof raw.fetchedAt !== "string" || !iso(raw.fetchedAt)) return "An entry had no signal, source or time.";
+  const signals = Array.isArray(change.signals) ? change.signals : [];
+  const proven = signals.some((s) => s && s.name === raw.signal && s.source === raw.sourceUrl && s.fetchedAt === raw.fetchedAt);
+  if (!proven) return "An entry proof did not match the evidence.";
+  return null;
+}
+
+export async function intakeBriefs(ctx) {
+  const { fsp, lay } = ctx;
+  const out = {};
+  for (const id of await listDir(fsp, lay.staging)) {
+    if (!BATCH_ID.test(id) || id.startsWith("log-")) continue;
+    const briefFile = path.join(lay.snapshots, `brief-${id}.json`);
+    if (await exists(fsp, briefFile)) continue;
+    if (!(await exists(fsp, path.join(lay.snapshots, `${id}.promoted`)))) continue;
+    const inputFile = path.join(lay.evidence, id, "judge-input.json");
+    if (!(await exists(fsp, inputFile))) continue;
+    const judgeInput = await readJson(fsp, inputFile);
+    judgeInput.roundId = judgeInput.roundId || id;
+    const staged = path.join(lay.staging, id, `brief-${judgeInput.night}.json`);
+    let stat;
+    try {
+      stat = await fsp.stat(staged);
+    } catch (error) {
+      if (error && error.code === "ENOENT") continue;
+      throw error;
+    }
+    if (ctx.now() - stat.mtimeMs < (ctx.settleMs ?? SETTLE_MS)) continue;
+    let brief;
+    let verdict = "accepted";
+    let problem = null;
+    let candidate = null;
+    if (stat.size > MAX_BRIEF_BYTES) problem = "The Judge's Brief is larger than 64 KiB.";
+    else {
+      try {
+        candidate = JSON.parse(await fsp.readFile(staged, "utf8"));
+        if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) problem = "The Judge's Brief is not an object.";
+        else if (candidate.night !== judgeInput.night) problem = "The Judge's Brief names another night.";
+      } catch {
+        problem = "The Judge's Brief could not be read as JSON.";
+      }
+    }
+    if (problem) {
+      verdict = "rejected";
+      brief = buildBrief({ judgeInput, candidate: null, now: ctx.now(), writtenBy: "writer", reason: problem });
+      await fsp.mkdir(lay.rejected, { recursive: true });
+      await fsp.rename(staged, path.join(lay.rejected, `brief-${id}-${ctx.now()}.json`));
+    } else {
+      brief = buildBrief({ judgeInput, candidate, now: ctx.now(), writtenBy: "judge" });
+      await fsp.rm(staged, { force: true });
+    }
+    await writeAtomic(fsp, briefFile, JSON.stringify(brief, null, 2) + "\n");
+    const noted = brief.notes.length ? ` ${brief.notes.length} entry problem(s) were set aside.` : "";
+    await appendNightlog(fsp, lay, [writerLine(ctx.now(), verdict === "accepted" ? "info" : "warn", verdict === "accepted" ? `The Judge's Brief for round ${id} was stored.${noted}` : `${problem} Round ${id} shows its changes as not judged.`, `writer-brief:${id}`)]);
+    out[id] = verdict;
+  }
+  return out;
+}
+
+// A Judge that was woken and never answered. Also a wake that failed.
+export async function judgeTimeouts(ctx) {
+  const { fsp, lay } = ctx;
+  const out = {};
+  for (const name of await listDir(fsp, lay.runtime)) {
+    const match = /^woke-(.+)\.json$/.exec(name);
+    if (!match || !BATCH_ID.test(match[1])) continue;
+    const id = match[1];
+    const briefFile = path.join(lay.snapshots, `brief-${id}.json`);
+    if (await exists(fsp, briefFile)) continue;
+    const inputFile = path.join(lay.evidence, id, "judge-input.json");
+    if (!(await exists(fsp, inputFile))) continue;
+    let woke;
+    try {
+      woke = await readJson(fsp, path.join(lay.runtime, name));
+    } catch {
+      continue;
+    }
+    const wokenAt = Date.parse(woke.wokenAt);
+    const failed = woke.failed === true;
+    if (!failed && !(ctx.now() - wokenAt >= JUDGE_TIMEOUT_MS)) continue;
+    const judgeInput = await readJson(fsp, inputFile);
+    judgeInput.roundId = judgeInput.roundId || id;
+    const reason = failed ? "The Judge could not be started." : "The Judge did not answer in 30 minutes.";
+    const brief = buildBrief({ judgeInput, candidate: null, now: ctx.now(), writtenBy: "writer", reason });
+    await writeAtomic(fsp, briefFile, JSON.stringify(brief, null, 2) + "\n");
+    await appendNightlog(fsp, lay, [writerLine(ctx.now(), "warn", `${reason} Round ${id} shows its changes as not judged.`, `writer-timeout:${id}`)]);
+    out[id] = failed ? "failed" : "timeout";
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- retention
+
+export async function retention(ctx) {
+  const { fsp, lay } = ctx;
+  const snaps = [];
+  for (const name of await listDir(fsp, lay.snapshots)) {
+    const match = /^snapshot-(.+)\.json$/.exec(name);
+    if (!match) continue;
+    try {
+      snaps.push({ id: match[1], value: await readJson(fsp, path.join(lay.snapshots, name)) });
+    } catch {
+      // An unreadable snapshot is neither deleted nor used as a baseline.
+    }
+  }
+  const keep = new Set();
+  const latestPerTarget = new Map();
+  snaps.sort((a, b) => compareIds(a.id, b.id));
+  for (const snap of snaps) {
+    const status = snap.value.round && snap.value.round.status;
+    if (status !== "complete" && status !== "late-complete") continue;
+    for (const target of snap.value.targets || []) if (target.status === "ok") latestPerTarget.set(target.id, snap.id);
+  }
+  for (const id of latestPerTarget.values()) keep.add(id);
+  const cutoff = ctx.now() - RETENTION_DAYS * DAY_MS;
+  const removed = [];
+  for (const snap of snaps) {
+    if (keep.has(snap.id)) continue;
+    const night = Date.parse(`${snap.value.night}T23:59:59Z`);
+    if (!(night < cutoff)) continue;
+    for (const file of [`snapshot-${snap.id}.json`, `changes-${snap.id}.json`, `brief-${snap.id}.json`, `${snap.id}.promoted`]) {
+      await fsp.rm(path.join(lay.snapshots, file), { force: true });
+    }
+    await fsp.rm(path.join(lay.evidence, snap.id), { recursive: true, force: true });
+    removed.push(snap.id);
+  }
+  return removed;
+}
+
+// ---------------------------------------------------------------- configuration
+
+export const GITHUB_URL = /^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})$/;
+const SECRET_KEY = /token|secret|password|passwd|credential|apikey|api_key|authorization/i;
+export const CONFIG_KEYS = ["demoMode", "repositories", "workspaceTarget", "workspaceFolders", "sexton", "timezone", "hour"];
+
+export function defaultConfig(timezone) {
+  return {
+    schema: 1,
+    demoMode: true,
+    repositories: [],
+    workspaceTarget: false,
+    workspaceFolders: [],
+    sexton: { command: "npx --yes sexton@0.1.0" },
+    timezone: timezone || "UTC",
+    hour: 6,
+  };
+}
+
+export function systemTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+export function validTimezone(name) {
+  if (typeof name !== "string" || name.length === 0 || name.length > 64) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeRepository(text) {
+  if (typeof text !== "string") return null;
+  let value = text.trim().replace(/\/+$/, "").replace(/\.git$/, "");
+  const match = GITHUB_URL.exec(value);
+  if (!match) return null;
+  return `https://github.com/${match[1]}/${match[2]}`;
+}
+
+// Merge a partial update over the current configuration and check the whole. Returns { ok, config, errors }.
+export function validateConfig(update, current) {
+  const errors = [];
+  if (!update || typeof update !== "object" || Array.isArray(update)) return { ok: false, errors: ["The configuration must be an object."] };
+  const scan = (value, trail) => {
+    if (value && typeof value === "object") {
+      for (const [key, inner] of Object.entries(value)) {
+        if (SECRET_KEY.test(key)) errors.push(`The configuration holds no secret. Remove "${trail}${key}".`);
+        scan(inner, `${trail}${key}.`);
+      }
+    }
+  };
+  scan(update, "");
+  for (const key of Object.keys(update)) if (!CONFIG_KEYS.includes(key) && key !== "schema") errors.push(`Unknown setting "${key.slice(0, 40)}".`);
+  const next = { ...current, ...update };
+  next.schema = 1;
+  if (typeof next.demoMode !== "boolean") errors.push("demoMode must be true or false.");
+  if (typeof next.workspaceTarget !== "boolean") errors.push("workspaceTarget must be true or false.");
+  if (!Array.isArray(next.repositories)) errors.push("repositories must be a list.");
+  else if (next.repositories.length > 20) errors.push("At most 20 repositories can be watched.");
+  else {
+    const clean = [];
+    for (const repo of next.repositories) {
+      const normal = normalizeRepository(repo);
+      if (!normal) errors.push(`"${cleanLine(repo, 80)}" is not a GitHub repository address. Use https://github.com/owner/name.`);
+      else if (!clean.includes(normal)) clean.push(normal);
+    }
+    next.repositories = clean;
+  }
+  if (!Array.isArray(next.workspaceFolders) || next.workspaceFolders.length > 20 || next.workspaceFolders.some((f) => typeof f !== "string" || f.length === 0 || f.length > 400 || /[\u0000-\u001f]/.test(f))) {
+    errors.push("workspaceFolders must be a list of at most 20 folder paths.");
+  }
+  const command = next.sexton && next.sexton.command;
+  if (typeof command !== "string" || command.trim().length === 0 || command.length > 300 || /[\u0000-\u001f]/.test(command)) errors.push("The Sexton command must be one line of text, at most 300 characters.");
+  else if (/(--?(token|password|secret|api-?key)\b|bearer\s|\b(token|password|secret|api_?key)=)/i.test(command)) errors.push("The Sexton command holds no secret. Remove the token or password from it.");
+  else next.sexton = { command: command.trim() };
+  if (!validTimezone(next.timezone)) errors.push("The time zone must be an IANA name such as Europe/London.");
+  if (!Number.isInteger(next.hour) || next.hour < 0 || next.hour > 23) errors.push("The hour must be a whole number from 0 to 23.");
+  if (errors.length) return { ok: false, errors };
+  const config = {};
+  config.schema = 1;
+  for (const key of CONFIG_KEYS) config[key] = next[key];
+  return { ok: true, config };
+}
+
+export async function loadConfig(ctx) {
+  const base = defaultConfig(ctx.timezone || systemTimezone());
+  let stored;
+  try {
+    stored = await readJson(ctx.fsp, ctx.lay.configFile, null);
+  } catch (error) {
+    if (error instanceof SyntaxError) return { config: base, stored: true, unreadable: ["The configuration file is not valid JSON."] };
+    throw error;
+  }
+  if (stored === null) return { config: base, stored: false };
+  const merged = validateConfig(stored, base);
+  if (!merged.ok) return { config: base, stored: true, unreadable: merged.errors };
+  return { config: merged.config, stored: true };
+}
+
+// ---------------------------------------------------------------- seed data and routes
+
+export async function loadSeed(ctx) {
+  const dir = ctx.seedDir;
+  const read = (name) => readJson(ctx.fsp, path.join(dir, name));
+  const [targets, changes, brief, nightlog] = await Promise.all([read("targets.json"), read("changes.json"), read("brief.json"), read("nightlog.json")]);
+  const replays = [];
+  for (const slug of ["axios", "keyv"]) {
+    const replay = await read(path.join("replay", `${slug}.json`));
+    replays.push({ slug, title: replay.replay.title });
+  }
+  return { targets, changes, brief, nightlog, replays };
+}
+
+async function latestFile(ctx, prefix) {
+  const names = (await listDir(ctx.fsp, ctx.lay.snapshots)).filter((n) => n.startsWith(prefix) && n.endsWith(".json") && BATCH_ID.test(idOfFile(n, prefix)));
+  names.sort((a, b) => compareIds(idOfFile(a, prefix), idOfFile(b, prefix)));
+  return names.length ? path.join(ctx.lay.snapshots, names[names.length - 1]) : null;
+}
+
+async function readNightlog(ctx, limit = 100) {
+  try {
+    const lines = (await ctx.fsp.readFile(ctx.lay.nightlog, "utf8")).split("\n").filter(Boolean);
+    const out = [];
+    for (const line of lines.slice(-limit)) {
+      try {
+        out.push(JSON.parse(line));
+      } catch {
+        // skip a damaged line
+      }
+    }
+    return out;
+  } catch (error) {
+    if (error && error.code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+export async function stateDocument(ctx) {
+  const { config, unreadable } = await loadConfig(ctx);
+  const base = { now: new Date(ctx.now()).toISOString(), config };
+  if (unreadable) return { ...base, demo: false, configProblem: unreadable, next: "Reset the configuration." };
+  if (config.demoMode) {
+    const seed = await loadSeed(ctx);
+    return { ...base, replays: seed.replays, demo: true, label: "Demo data", targets: seed.targets, changes: seed.changes, brief: seed.brief, nightlog: seed.nightlog };
+  }
+  const snapFile = await latestFile(ctx, "snapshot-");
+  const briefFile = await latestFile(ctx, "brief-");
+  const changesFile = await latestFile(ctx, "changes-");
+  const snapshot = snapFile ? await readJson(ctx.fsp, snapFile) : null;
+  const nothingToWatch = config.repositories.length === 0 && !config.workspaceTarget;
+  return {
+    ...base,
+    demo: false,
+    targets: snapshot ? snapshot.targets : [],
+    round: snapshot ? snapshot.round : null,
+    changes: changesFile ? (await readJson(ctx.fsp, changesFile)).changes : [],
+    brief: briefFile ? await readJson(ctx.fsp, briefFile) : null,
+    nightlog: await readNightlog(ctx),
+    next: nothingToWatch ? "Add a repository to watch or turn on the Workspace target." : snapshot ? null : "Run tonight's rounds now.",
+  };
+}
+
+const JSON_TYPE = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+
+function reply(status, body) {
+  return { status, headers: JSON_TYPE, body: JSON.stringify(body) };
+}
+
+export function checkRequest({ method, headers }, gatewayOrigin) {
+  const host = String(headers.host || "");
+  if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host)) return "host";
+  const origin = headers.origin;
+  if (origin !== undefined) {
+    if (gatewayOrigin) {
+      if (origin !== gatewayOrigin) return "origin";
+    } else if (!/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(origin)) return "origin";
+  }
+  if (method !== "GET" && method !== "HEAD" && !/^application\/json\b/.test(String(headers["content-type"] || ""))) return "content-type";
+  return null;
+}
+
+export async function handle(ctx, req) {
+  const url = new URL(req.url, "http://127.0.0.1");
+  let route = url.pathname.replace(/^\/api\//, "/").replace(/\/+$/, "") || "/";
+  const method = req.method;
+  if (route === "/health") return reply(200, { status: "ok" });
+  const refusal = checkRequest(req, ctx.gatewayOrigin);
+  if (refusal) return reply(403, { error: `Refused: ${refusal}.` });
+  try {
+    if (method === "GET" && route === "/state") return reply(200, await stateDocument(ctx));
+    if (method === "GET" && route === "/config") return reply(200, (await loadConfig(ctx)).config);
+    if (method === "PUT" && route === "/config") {
+      let update;
+      try {
+        update = JSON.parse(req.body || "");
+      } catch {
+        return reply(400, { error: "The body is not JSON." });
+      }
+      const current = (await loadConfig(ctx)).config;
+      const result = validateConfig(update, current);
+      if (!result.ok) return reply(400, { errors: result.errors });
+      await writeAtomic(ctx.fsp, ctx.lay.configFile, JSON.stringify(result.config, null, 2) + "\n");
+      return reply(200, result.config);
+    }
+    if (method === "GET" && route === "/nightlog") {
+      const { config } = await loadConfig(ctx);
+      if (config.demoMode) return reply(200, { demo: true, label: "Demo data", entries: (await loadSeed(ctx)).nightlog });
+      return reply(200, { demo: false, entries: await readNightlog(ctx, 500) });
+    }
+    let match = /^\/brief\/(\d{4}-\d{2}-\d{2})$/.exec(route);
+    if (method === "GET" && match) {
+      const { config } = await loadConfig(ctx);
+      if (config.demoMode) {
+        const seed = await loadSeed(ctx);
+        return seed.brief.night === match[1] ? reply(200, { demo: true, label: "Demo data", brief: seed.brief }) : reply(404, { error: "No brief for that night." });
+      }
+      const names = (await listDir(ctx.fsp, ctx.lay.snapshots)).filter((n) => n.startsWith(`brief-${match[1]}-`) && n.endsWith(".json") && BATCH_ID.test(idOfFile(n, "brief-")));
+      names.sort((a, b) => compareIds(idOfFile(a, "brief-"), idOfFile(b, "brief-")));
+      if (!names.length) return reply(404, { error: "No brief for that night." });
+      return reply(200, { demo: false, brief: await readJson(ctx.fsp, path.join(ctx.lay.snapshots, names[names.length - 1])) });
+    }
+    match = /^\/scan\/([a-z0-9][a-z0-9._-]{0,63})\/(\d{4}-\d{2}-\d{2})$/.exec(route);
+    if (method === "GET" && match) {
+      const { config } = await loadConfig(ctx);
+      if (config.demoMode) return reply(404, { demo: true, error: "Demo data has no scan files." });
+      const rounds = (await listDir(ctx.fsp, ctx.lay.evidence)).filter((n) => BATCH_ID.test(n) && n.startsWith(`${match[2]}-`));
+      rounds.sort(compareIds);
+      for (const id of rounds.reverse()) {
+        const file = path.join(ctx.lay.evidence, id, `scan-${match[1]}.json`);
+        if (await exists(ctx.fsp, file)) return reply(200, await readJson(ctx.fsp, file));
+      }
+      return reply(404, { error: "No scan for that target and night." });
+    }
+    match = /^\/replay\/(axios|keyv)$/.exec(route);
+    if (method === "GET" && match) return reply(200, await readJson(ctx.fsp, path.join(ctx.seedDir, "replay", `${match[1]}.json`)));
+    if (method === "POST" && route === "/rounds/request") {
+      await writeAtomic(ctx.fsp, path.join(ctx.lay.runtime, "request.json"), JSON.stringify({ requestedAt: new Date(ctx.now()).toISOString() }) + "\n");
+      return reply(202, { requested: true });
+    }
+  } catch (error) {
+    return reply(500, { error: "The Writer could not answer." });
+  }
+  return reply(404, { error: "No such route." });
+}
+
+// ---------------------------------------------------------------- the process
+
+export function makeContext(overrides = {}) {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const dataDir = overrides.dataDir || resolveDataDir();
+  return {
+    fsp: overrides.fsp || fsDefault.promises,
+    lay: layout(dataDir),
+    now: overrides.now || (() => Date.now()),
+    seedDir: overrides.seedDir || path.join(here, "..", "seed"),
+    gatewayOrigin: overrides.gatewayOrigin ?? process.env.KIROCREW_GATEWAY_ORIGIN ?? "",
+    timezone: overrides.timezone,
+    settleMs: overrides.settleMs,
+  };
+}
+
+export async function tick(ctx) {
+  const out = {};
+  out.promoted = await promoteAll(ctx);
+  out.briefs = await intakeBriefs(ctx);
+  out.timeouts = await judgeTimeouts(ctx);
+  return out;
+}
+
+export function createServer(ctx) {
+  return http.createServer((request, response) => {
+    const chunks = [];
+    let size = 0;
+    request.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > 64 * 1024) return;
+      chunks.push(chunk);
+    });
+    request.on("end", async () => {
+      let result;
+      try {
+        result = await handle(ctx, { method: request.method, url: request.url, headers: request.headers, body: Buffer.concat(chunks).toString("utf8") });
+      } catch {
+        result = reply(400, { error: "The request could not be read." });
+      }
+      response.writeHead(result.status, result.headers);
+      response.end(result.body);
+    });
+    request.on("close", () => {
+      if (size > 64 * 1024 && !response.headersSent) {
+        response.writeHead(413, JSON_TYPE);
+        response.end(JSON.stringify({ error: "The body is larger than 64 KiB." }));
+      }
+    });
+  });
+}
+
+export async function main() {
+  const ctx = makeContext();
+  for (const dir of [ctx.lay.evidence, ctx.lay.snapshots, ctx.lay.config, ctx.lay.staging, ctx.lay.runtime]) await ctx.fsp.mkdir(dir, { recursive: true });
+  await recoverTemps(ctx.fsp, ctx.lay);
+  const server = createServer(ctx);
+  const port = Number(process.env.PORT || 0);
+  server.listen(port, "127.0.0.1");
+  let lastRetention = 0;
+  const loop = async () => {
+    try {
+      await tick(ctx);
+      if (ctx.now() - lastRetention > 60 * 60 * 1000) {
+        lastRetention = ctx.now();
+        await retention(ctx);
+      }
+    } catch (error) {
+      try {
+        await appendNightlog(ctx.fsp, ctx.lay, [writerLine(ctx.now(), "error", "The Writer hit an error and will try again.", `writer-error:${Math.floor(ctx.now() / 60000)}`)]);
+      } catch {
+        // Nothing more can be done here.
+      }
+    }
+  };
+  await loop();
+  const timer = setInterval(loop, 20000);
+  timer.unref?.();
+  return server;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main();
+}

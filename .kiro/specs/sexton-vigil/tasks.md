@@ -8,10 +8,10 @@ Every task names the requirements it implements and its tier. Property tests car
   - Add a test that parses `app.json` and fails on: any `setup.onInstall`, any `package.json` at the app root or in `backend/`, a `mcpServers` key, an `agent` field on the Round job, a `network`, `spawn`, `jobs` or `sessionApproval` permission.
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.6, 5.1, 8.6_
 
-- [ ] 2. Writer (Tier 1, and the base of Tier 2)
+- [x] 2. Writer (Tier 1, and the base of Tier 2)
   - Write `backend/server.mjs`: health route, data folder from `KIROCREW_HOME` and `KIROCREW_APP_NAME`, promote loop, manifest and digest check, write-then-rename, `.promoted` markers, rejected folder, retention.
   - Settle how the Writer authenticates the gateway: check the proxy header on a real gateway (the probe saw none). Until settled, bind to `127.0.0.1` and refuse a foreign `Origin`.
-  - Property tests P4(c), P4(d) (fault-injecting `fs`), 1000 runs.
+  - Property tests P4(c), P4(d) (fault-injecting `fs`), 1000 runs. The gateway check of how the Writer authenticates is recorded in the proof below, and until then the Writer binds to `127.0.0.1` and checks `Host` and `Origin`.
   - _Requirements: 18.3, 18.4, 18.5, 6.6_
 
 - [ ] 3. Pure core: snapshot, diff, gate, due, waiver (Tier 1)

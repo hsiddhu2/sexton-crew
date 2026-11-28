@@ -36,8 +36,14 @@ def main():
         steps.append(("manifest check", [sys.executable, "-m", "unittest", "test.test_manifest"]))
     if os.path.isdir(os.path.join(ROOT, "test")):
         steps.append(("python tests", [sys.executable, "-m", "unittest", "discover", "-s", "test", "-t", ".", "-p", "test_*.py"]))
-        if any(name.endswith(".test.mjs") for _, _, names in os.walk(os.path.join(ROOT, "test")) for name in names):
-            steps.append(("node tests", ["node", "--test", "test/"]))
+        node_tests = sorted(
+            os.path.join(folder, name)
+            for folder, _, names in os.walk(os.path.join(ROOT, "test"))
+            for name in names
+            if name.endswith(".test.mjs")
+        )
+        if node_tests:
+            steps.append(("node tests", ["node", "--test"] + node_tests))
     for label, argv in steps:
         code, text = run(argv)
         if code != 0:

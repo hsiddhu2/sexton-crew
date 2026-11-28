@@ -33,5 +33,11 @@
         "icon": "Bell"
       }
     ]
+  },
+  "backend": {
+    "entryPoint": "backend/server.mjs",
+    "type": "node",
+    "port": "auto",
+    "healthCheck": "/health"
   }
 }
