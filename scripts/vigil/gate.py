@@ -1,0 +1,61 @@
+"""The gate for Material changes. Pure, no model. Requirements 7.1 to 7.6."""
+from . import snapshot as snap
+from . import waiver as wv
+
+CAP = 25
+WORKSPACE_MATERIAL_KINDS = ("version-changed", "publisher-change", "new-package", "removed-package")
+
+
+def is_material(change):
+    kind = change["kind"]
+    if kind == "target-unavailable":
+        return True
+    if change.get("possessing"):
+        return True
+    if kind == "state-changed":
+        return snap.STATE_RANK.get(change["to"], 4) < snap.STATE_RANK.get(change["from"], 4)
+    if kind == "advisory-added":
+        return change.get("severity") in ("High", "Critical")
+    if change.get("targetKind") == "workspace" and kind in WORKSPACE_MATERIAL_KINDS:
+        return True
+    return False
+
+
+def triage_key(change):
+    """Sexton's triage order: Possessed first, then least healthy state, higher advisory severity, higher reach, name."""
+    possessed = 0 if change.get("possessing") or change.get("state") == "Possessed" else 1
+    return (
+        possessed,
+        snap.STATE_RANK.get(change.get("state"), 1),
+        -change["triage"]["severity"],
+        -change["triage"]["reach"],
+        change["package"],
+        change["kind"],
+        change["id"],
+    )
+
+
+def gate(changes, waivers, now):
+    """Split Changes into those sent to the Judge, those kept quiet and a count of the rest.
+
+    Returns {"material", "keptQuiet", "leftOut", "ignored", "materialTotal"}.
+    """
+    material, kept, ignored = [], [], 0
+    for change in changes:
+        if not is_material(change):
+            ignored += 1
+            continue
+        waiver = next((w for w in sorted(waivers, key=lambda w: str(w.get("id"))) if wv.is_active(w, now) and wv.matches(w, change)), None)
+        if waiver is not None:
+            kept.append({"change": change, "waiver": {"id": waiver.get("id"), "reason": waiver.get("reason"), "expiresAt": waiver.get("expiresAt")}})
+        else:
+            material.append(change)
+    material.sort(key=triage_key)
+    kept.sort(key=lambda item: triage_key(item["change"]))
+    return {
+        "material": material[:CAP],
+        "keptQuiet": kept,
+        "leftOut": max(0, len(material) - CAP),
+        "ignored": ignored,
+        "materialTotal": len(material),
+    }

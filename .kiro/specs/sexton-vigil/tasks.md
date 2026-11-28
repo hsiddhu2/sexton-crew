@@ -14,7 +14,7 @@ Every task names the requirements it implements and its tier. Property tests car
   - Property tests P4(c), P4(d) (fault-injecting `fs`), 1000 runs. The gateway check of how the Writer authenticates is recorded in the proof below, and until then the Writer binds to `127.0.0.1` and checks `Host` and `Origin`.
   - _Requirements: 18.3, 18.4, 18.5, 6.6_
 
-- [ ] 3. Pure core: snapshot, diff, gate, due, waiver (Tier 1)
+- [x] 3. Pure core: snapshot, diff, gate, due, waiver (Tier 1)
   - `snapshot.py`, `diff.py`, `gate.py`, `due.py`, `waiver.py`, `brief_template.py` as pure functions with recorded fixtures.
   - Property tests P1, P2, P3, P7, P9, P15.
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 5.2, 13.2, 16.1 to 16.4_
