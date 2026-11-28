@@ -458,13 +458,19 @@ export function buildBrief({ judgeInput, candidate, now, writtenBy, reason }) {
   if (candidate && typeof candidate.summary === "string" && wordCount(candidate.summary) <= 400 && candidate.summary.length <= 4000) summary = candidate.summary;
   else if (candidate && candidate.summary !== undefined) notes.push("The summary was missing, not text or longer than 400 words, so it was left out.");
   const judged = entries.filter((e) => e.verdict !== "not-judged").length;
+  // A Brief that judged nothing (every entry refused, or no entry for changes that were sent) is not the Judge's word.
+  const allRefused = !!candidate && entries.length > 0 && judged === 0;
+  if (allRefused) {
+    summary = "";
+    notes.push("No entry of the Brief in the drop box matched the evidence, so its text is not shown either.");
+  }
   if (!summary) summary = judged === 0 ? `${entries.length} material change(s) are shown as not judged.` : `${judged} of ${entries.length} material change(s) were judged.`;
   return {
     schema: 1,
     night: judgeInput.night,
     roundId: judgeInput.roundId,
     kind: "judged",
-    writtenBy,
+    writtenBy: allRefused ? "writer" : writtenBy,
     finishedAt: (judgeInput.round && judgeInput.round.endedAt) || null,
     roundStatus: (judgeInput.round && judgeInput.round.status) || null,
     counts: judgeInput.counts || {},
@@ -798,6 +804,7 @@ export async function stateDocument(ctx) {
     brief: briefFile ? await readJson(ctx.fsp, briefFile) : null,
     nightlog: await readNightlog(ctx),
     history: await roundHistory(ctx),
+    judging: await judgingRound(ctx),
     running: await runningRound(ctx),
     requested: await readJson(ctx.fsp, path.join(ctx.lay.runtime, "request.json"), false).catch(() => true),
     next: nothingToWatch ? "Add a repository to watch or turn on the Workspace target." : snapshot ? null : "Run tonight's rounds now.",
@@ -848,6 +855,22 @@ export async function roundHistory(ctx, limit = 30) {
     });
   }
   return out;
+}
+
+// The latest Round woke the Judge and its Brief is not stored yet.
+async function judgingRound(ctx) {
+  const names = (await listDir(ctx.fsp, ctx.lay.runtime)).filter((n) => /^woke-.+\.json$/.test(n)).map((n) => n.slice(5, -5)).filter((id) => BATCH_ID.test(id));
+  names.sort(compareIds);
+  const id = names[names.length - 1];
+  if (!id || (await exists(ctx.fsp, path.join(ctx.lay.snapshots, `brief-${id}.json`)))) return null;
+  try {
+    const woke = await readJson(ctx.fsp, path.join(ctx.lay.runtime, `woke-${id}.json`));
+    // A wake that failed is not a Judge at work. The timeout sweep writes its Brief.
+    if (woke.failed === true) return null;
+    return { roundId: id, wokenAt: woke.wokenAt ?? null };
+  } catch {
+    return null;
+  }
 }
 
 async function runningRound(ctx) {
@@ -971,7 +994,7 @@ export async function handle(ctx, req) {
       }
       await writeAtomic(ctx.fsp, path.join(ctx.lay.runtime, "request.json"), JSON.stringify({ requestedAt: new Date(ctx.now()).toISOString() }) + "\n");
       const started = await triggerRounds(ctx);
-      await writeAtomic(ctx.fsp, path.join(ctx.lay.runtime, "request.json"), JSON.stringify({ requestedAt: new Date(ctx.now()).toISOString(), reason: started.ok ? null : started.reason }) + "\n");
+      if (!started.ok && (await exists(ctx.fsp, path.join(ctx.lay.runtime, "request.json")))) await writeAtomic(ctx.fsp, path.join(ctx.lay.runtime, "request.json"), JSON.stringify({ requestedAt: new Date(ctx.now()).toISOString(), reason: started.reason }) + "\n");
       return reply(202, { requested: true, started: started.ok, reason: started.ok ? null : started.reason });
     }
   } catch (error) {

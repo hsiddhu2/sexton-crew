@@ -129,6 +129,24 @@ describe("the page out of Demo mode", () => {
     expect(within(changes).queryByText(/undisturbed/)).toBeNull();
   });
 
+  it("says when the Judge is still reading the latest round, and marks the round the Brief belongs to", async () => {
+    const brief = { night: "2026-11-28", roundId: "2026-11-28-1", kind: "first-look", writtenBy: "template", entries: [], summary: "First look.", firstLook: [] };
+    await renderWith(
+      live({
+        next: null,
+        brief: brief as StateDoc["brief"],
+        judging: { roundId: "2026-11-28-2", wokenAt: "2026-11-28T06:01:00Z" },
+        history: [
+          { id: "2026-11-28-2", night: "2026-11-28", status: "complete", endedAt: "2026-11-28T06:01:00Z", brief: null },
+          { id: "2026-11-28-1", night: "2026-11-28", status: "complete", endedAt: "2026-11-28T06:00:00Z", brief: { kind: "first-look", verdicts: {} } },
+        ],
+      }),
+    );
+    expect(screen.getByText(/The Judge is reading the changes of round 2026-11-28-2/)).toBeTruthy();
+    const current = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "true");
+    expect(current.map((b) => b.textContent)).toEqual(["2026-11-28round 1, first look"]);
+  });
+
   it("starts a manual round and shows that it was started", async () => {
     let requested = false;
     const calls = await renderWith(live({ next: null, history: [{ id: "2026-11-27-1", night: "2026-11-27", status: "complete", endedAt: "2026-11-28T06:00:00Z", brief: null }] }), {

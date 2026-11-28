@@ -96,10 +96,43 @@ test("the run button writes the marker and starts the rounds job by name", async
   const res = await handle(ctx, { method: "POST", url: "/api/rounds/request", headers: { host: "127.0.0.1:1", "content-type": "application/json" }, body: "{}" });
   assert.equal(res.status, 202);
   assert.deepEqual(JSON.parse(res.body), { requested: true, started: true, reason: null });
-  assert.ok(fs.existsSync(path.join(data, "runtime", "request.json")));
+  // Seen live: the job took the marker while the Writer was still answering. A started job leaves no second marker behind.
+  const marker = JSON.parse(fs.readFileSync(path.join(data, "runtime", "request.json"), "utf8"));
+  assert.equal(marker.reason, undefined);
   assert.deepEqual(gw.calls.map((c) => `${c.method} ${c.path}`), ["POST /api/apps/sexton-vigil/token", "GET /api/crons", "POST /api/crons/62d8b91c/run"]);
   assert.equal(gw.calls[0].secret, SECRET);
   assert.equal(gw.calls[1].token, "tok");
+});
+
+test("a job that takes the marker while the Writer answers leaves no marker behind", async () => {
+  const data = tmpData();
+  const gw = fakeGateway({
+    "POST /api/apps/sexton-vigil/token": [200, { token: "tok" }],
+    "GET /api/crons": [200, { jobs: [{ id: "j1", name: "sexton-vigil/sexton-vigil-rounds" }] }],
+    "POST /api/crons/j1/run": () => {
+      fs.rmSync(path.join(data, "runtime", "request.json"));
+      return [200, { ok: true }];
+    },
+  });
+  const ctx = ctxFor(data, { gateway: { origin: ORIGIN, secret: SECRET }, fetch: gw.fetch });
+  fs.writeFileSync(path.join(data, "config", "config.json"), JSON.stringify({ demoMode: false, workspaceTarget: true }));
+  const res = await handle(ctx, { method: "POST", url: "/api/rounds/request", headers: { host: "127.0.0.1:1", "content-type": "application/json" }, body: "{}" });
+  assert.equal(JSON.parse(res.body).started, true);
+  assert.equal(fs.existsSync(path.join(data, "runtime", "request.json")), false);
+});
+
+test("the state says when the latest round still waits for the Judge", async () => {
+  const data = tmpData();
+  const ctx = ctxFor(data);
+  fs.writeFileSync(path.join(data, "config", "config.json"), JSON.stringify({ demoMode: false, workspaceTarget: true }));
+  const { stateDocument } = await import("../../backend/server.mjs");
+  fs.writeFileSync(path.join(data, "runtime", "woke-2026-11-28-2.json"), JSON.stringify({ id: "2026-11-28-2", wokenAt: "2026-11-28T06:01:00Z" }));
+  assert.deepEqual((await stateDocument(ctx)).judging, { roundId: "2026-11-28-2", wokenAt: "2026-11-28T06:01:00Z" });
+  fs.writeFileSync(path.join(data, "runtime", "woke-2026-11-28-3.json"), JSON.stringify({ id: "2026-11-28-3", failed: true }));
+  assert.equal((await stateDocument(ctx)).judging, null, "a failed wake is not a Judge at work");
+  fs.rmSync(path.join(data, "runtime", "woke-2026-11-28-3.json"));
+  fs.writeFileSync(path.join(data, "snapshots", "brief-2026-11-28-2.json"), "{}");
+  assert.equal((await stateDocument(ctx)).judging, null);
 });
 
 test("a run button with no gateway says the rounds start at the next hour", async () => {

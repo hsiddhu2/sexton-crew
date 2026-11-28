@@ -747,6 +747,7 @@ function BriefBody({ brief, timeZone }) {
 			children: [
 				"Night ",
 				brief.night,
+				brief.roundId ? `, round ${brief.roundId.slice(11)}` : "",
 				". Round finished ",
 				formatTime(brief.finishedAt, timeZone),
 				", ",
@@ -1927,6 +1928,19 @@ function VigilPage({ api, now = () => /* @__PURE__ */ new Date() }) {
 					children: doc.next.startsWith("Run") ? run.label : "Go to the settings"
 				})]
 			}) : null,
+			doc?.judging && !doc.demo ? /* @__PURE__ */ jsx("div", {
+				className: "sv-banner sv-banner-warn",
+				role: "status",
+				children: /* @__PURE__ */ jsxs("p", { children: [
+					"The Judge is reading the changes of round ",
+					doc.judging.roundId,
+					", woken ",
+					formatTime(doc.judging.wokenAt, tz),
+					". The Brief below is from the round before. The changes and the graves are from round ",
+					doc.judging.roundId,
+					"."
+				] })
+			}) : null,
 			demoRound ? /* @__PURE__ */ jsxs("section", {
 				className: "sv-section",
 				"aria-labelledby": "sv-demo-round",
@@ -1962,9 +1976,9 @@ function VigilPage({ api, now = () => /* @__PURE__ */ new Date() }) {
 					demo: doc.demo,
 					timeZone: tz,
 					nights,
-					shownRound: picked?.round.id ?? history[0]?.id ?? null,
+					shownRound: picked?.round.id ?? shownBrief?.roundId ?? null,
 					onPickRound: async (round) => {
-						if (round.id === history[0]?.id) {
+						if (round.id === doc.brief?.roundId) {
 							setPicked(null);
 							return;
 						}

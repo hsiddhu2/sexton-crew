@@ -168,6 +168,7 @@ export interface StateDoc {
   readonly nightlog?: readonly NightLogEntry[];
   readonly history?: readonly HistoryRound[];
   readonly running?: { readonly startedAt: string } | null;
+  readonly judging?: { readonly roundId: string; readonly wokenAt: string | null } | null;
   readonly requested?: boolean | { readonly requestedAt?: string; readonly reason?: string | null };
   readonly replays?: readonly { readonly slug: string; readonly title: string }[];
   readonly next?: string | null;

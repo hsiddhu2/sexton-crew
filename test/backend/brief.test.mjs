@@ -114,6 +114,26 @@ test("a Brief still being written is left until it settles", async () => {
   assert.deepEqual(await intakeBriefs(ctx), {});
 });
 
+test("a Brief whose every entry is refused is not shown as the Judge's word", async () => {
+  const { data, ctx, input } = await setup(1);
+  dropBrief(data, { night: NIGHT, entries: [{ ...goodEntry(input.changes[0]), sourceUrl: "https://forged.example/proof" }], summary: "All is well, nothing to see." });
+  await intakeBriefs(ctx);
+  const brief = stored(data);
+  assert.equal(brief.writtenBy, "writer");
+  assert.equal(brief.entries[0].verdict, "not-judged");
+  assert.equal(brief.summary.includes("All is well"), false);
+  assert.ok(brief.notes.some((n) => /text is not shown/.test(n)));
+});
+
+test("a Brief with no entry at all for changes that were sent keeps no text either", async () => {
+  const { data, ctx } = await setup(2);
+  dropBrief(data, { night: NIGHT, entries: [], summary: "Nothing to worry about tonight." });
+  await intakeBriefs(ctx);
+  const brief = stored(data);
+  assert.equal(brief.writtenBy, "writer");
+  assert.equal(brief.summary.includes("Nothing to worry"), false);
+});
+
 test("a summary over 400 words is left out with a note", async () => {
   const { data, ctx, input } = await setup(1);
   dropBrief(data, { night: NIGHT, entries: [goodEntry(input.changes[0])], summary: "word ".repeat(401) });

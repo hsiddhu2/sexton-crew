@@ -4,6 +4,7 @@ import { ApiError } from "../api";
 import type { Brief, DemoRound, HistoryRound, StateDoc } from "../types";
 import { nightRows, staleNotice } from "../logic/nights";
 import { runView } from "../logic/run-state";
+import { formatTime } from "../logic/time";
 import { PALETTE_CSS } from "../palette";
 import { STYLES } from "../styles";
 import { BriefSection } from "./brief-section";
@@ -185,6 +186,14 @@ export function VigilPage({ api, now = () => new Date() }: { readonly api: Api; 
         </div>
       ) : null}
 
+      {doc?.judging && !doc.demo ? (
+        <div className="sv-banner sv-banner-warn" role="status">
+          <p>
+            The Judge is reading the changes of round {doc.judging.roundId}, woken {formatTime(doc.judging.wokenAt, tz)}. The Brief below is from the round before. The changes and the graves are from round {doc.judging.roundId}.
+          </p>
+        </div>
+      ) : null}
+
       {demoRound ? (
         <section className="sv-section" aria-labelledby="sv-demo-round">
           <div className="sv-section-head">
@@ -214,9 +223,9 @@ export function VigilPage({ api, now = () => new Date() }: { readonly api: Api; 
             demo={doc.demo}
             timeZone={tz}
             nights={nights}
-            shownRound={picked?.round.id ?? history[0]?.id ?? null}
+            shownRound={picked?.round.id ?? shownBrief?.roundId ?? null}
             onPickRound={async (round) => {
-              if (round.id === history[0]?.id) {
+              if (round.id === doc.brief?.roundId) {
                 setPicked(null);
                 return;
               }
