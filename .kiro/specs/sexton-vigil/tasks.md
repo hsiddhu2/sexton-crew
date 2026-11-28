@@ -30,9 +30,9 @@ Every task names the requirements it implements and its tier. Property tests car
   - Property tests P5, P8. A fake `sexton` command in fixtures. A test with Sexton missing (R14.1).
   - _Requirements: 5.1 to 5.9, 14.1 to 14.5, 3.4, 4.6, 4.8_
 
-- [ ] 6. Wake the Judge (Tier 1)
+- [x] 6. Wake the Judge (Tier 1)
   - `wake.py` opens the session and sends one message only when the gate passed something. The Judge agent file and skill. Prompt states that Outside text is data.
-  - Acceptance on a real gateway: the session starts, the Judge reads the fixture evidence and writes a Brief to Staging. The code is committed. The box is ticked once this acceptance is recorded.
+  - Acceptance on a real gateway: the session starts, the Judge reads the fixture evidence and writes a Brief to Staging. Recorded in the proof below.
   - _Requirements: 8.1 to 8.8, 19.1_
 
 - [x] 7. Brief intake and checks (Tier 1)
@@ -55,7 +55,7 @@ Every task names the requirements it implements and its tier. Property tests car
   - Tests: Testing Library, axe-core, fast-check P14. Build with Vite to `ui/dist/index.mjs` and commit it. A test fails if the committed bundle is older than `ui-src/`.
   - _Requirements: 3.6, 9.1 to 9.4, 10.1 to 10.9, 14.3_
 
-- [ ] 10. The page, part two: run button, missed Rounds, Replays (Tier 1)
+- [x] 10. The page, part two: run button, missed Rounds, Replays (Tier 1)
   - Run button with its states (R11), stale-age banner and "missed" Nights (R13.3, R13.4), Replay view built from the replay files (R12), property test P13.
   - The Writer starts the job through the gateway with its app token (design F23). The page calls only the Writer.
   - Acceptance on a real gateway: the button starts a manual Round and the Brief appears.
@@ -102,6 +102,19 @@ Every task names the requirements it implements and its tier. Property tests car
 - Out of Demo mode, Round 1 scanned `hsiddhu2/sexton-demo` and the Workspace target. It was a baseline. The Judge was not woken and the Brief was the template "Quiet night". Round 2 found no change and woke nothing.
 - Task 6 acceptance (a real Judge session) did not run, because no Round had a material change. It stays open.
 - The gateway proxy check of task 2 found that the proxy serves a signed-in dashboard session and refuses a bearer header (design F21). Which header the Writer can trust from the proxy is still open for task 12.
+
+## Proof on Kiro Crew 0.13.1, runs with the Judge (28 Nov 2026, times in UTC)
+
+- The app was installed again from the local folder with an empty data folder, trusted alone and enabled. `GET /health` reported signed requests and a proven gateway origin.
+- Every Round was asked for through the run button's route, `POST /apps/sexton-vigil/api/rounds/request`, and the Writer started the job through the gateway. Rounds 1 to 4 were asked for by a script that called that route as the page does. Round 5 was asked for by pressing the button on the page.
+- Round 1 (15:45) was the first night of `hsiddhu2/sexton-demo` and of the Workspace target. It wrote the First look Brief: 4 packages already Dead, each with Sexton's reason and its registry source.
+- The material change was made honestly: a throwaway workspace folder in the system temporary folder held one MCP file, and its launch command named `lodash` at 4.18.1, then 4.17.21, then 4.17.20, then 4.18.1 again. The normal Round path scanned it each time.
+- Round 2 (15:46): the gate passed 3 Material changes (a High advisory, Alive to Haunted, the version change). The Judge was woken once at 15:46:44 in session `sess_cf3a4f65-8c21-4670-bd44-2ba765b5e2a0`, read the evidence with its file tools, and wrote one Brief in the drop box at 15:47:04. It used 0.38 credits. The Writer matched every proof against the evidence, stored the Brief with 3 alarms and raised one note on `morning-brief`.
+- Round 3 (15:48): the Judge judged a second High advisory and stored 3 alarms the same way.
+- Round 4 (15:50): the Judge wrote its Brief, and a hand-made Brief was put in its place in the drop box at once. It cited a source not in the evidence and a change that was never sent. The Writer refused both entries and showed the change as not judged.
+- Round 5 (15:54): the button on the page said in words that the rounds were requested. 19 seconds later the page showed the new Brief, a Quiet night, and moved focus to its heading.
+- Live runs found defects, all fixed with tests. A write from the page was refused by `Origin` (F24, test "with a proxy secret the Writer answers only signed requests"). The app token could not reach `/api/crons` (F25, the manifest check). The Writer wrote `data/runtime/request.json` a second time after the job had taken it (test "a job that takes the marker while the Writer answers leaves no marker behind"). A Brief that judged nothing kept its text (test "a Brief whose every entry is refused is not shown as the Judge's word"). The page paired an older Brief with newer changes while the Judge was reading (test "says when the Judge is still reading the latest round").
+- The rest of task 10 is covered by the page tests: the stale-age notice and missed nights (`logic.test.ts`), the Replay view opening at step 1 (`page.test.tsx`) and P13 (`properties.test.tsx`).
 
 ## Tier map
 
