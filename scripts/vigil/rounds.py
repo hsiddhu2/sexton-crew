@@ -15,7 +15,8 @@ from . import snapshot as snap
 from . import versions as ver
 
 DEMO_TEXT = "Demo mode is on. The nightly job did not scan and did not wake the Judge."
-JOB_SECONDS = 1500
+# The job's own `timeout` in app.json. Kiro Crew 0.13.1 needs `timeout_secs` (1500) to be at least `timeout` plus 5.
+JOB_SECONDS = 1495
 WRITER_WAIT_SECONDS = 180
 WAKE_MARGIN_SECONDS = 30
 # Scans stop at this point of the run, so that the wait for the Writer and the wake still fit inside the job's own limit.

@@ -51,6 +51,8 @@ def violations(manifest, root=ROOT):
                 found.append("the rounds job is not strict_schedule")
             if job.get("timeout_secs") != 1500:
                 found.append("the rounds job timeout_secs is not 1500")
+            if not isinstance(job.get("timeout"), int) or isinstance(job["timeout"], bool) or job["timeout"] + 5 > job.get("timeout_secs", 0):
+                found.append("the rounds job timeout plus 5 is more than timeout_secs, which Kiro Crew refuses")
             if job.get("script") != "scripts/nightly.py:run":
                 found.append("the rounds job script is not scripts/nightly.py:run")
             if "timezone" in job:
@@ -80,6 +82,7 @@ class ManifestTest(unittest.TestCase):
             "the rounds job has an agent field": lambda m: m.update({"crons": [self.rounds_job(agent="x")]}),
             "not strict_schedule": lambda m: m.update({"crons": [self.rounds_job(strict_schedule=False)]}),
             "agent file name": lambda m: m.update({"agents": ["agents/other.json"]}),
+            "timeout plus 5": lambda m: m.update({"crons": [self.rounds_job(timeout=1500)]}),
         }
         for expected, mutate in cases.items():
             broken = copy.deepcopy(self.manifest)
@@ -100,7 +103,7 @@ class ManifestTest(unittest.TestCase):
 
     @staticmethod
     def rounds_job(**extra):
-        job = {"name": "sexton-vigil-rounds", "script": "scripts/nightly.py:run", "strict_schedule": True, "timeout_secs": 1500}
+        job = {"name": "sexton-vigil-rounds", "script": "scripts/nightly.py:run", "strict_schedule": True, "timeout": 1495, "timeout_secs": 1500}
         job.update(extra)
         return job
 

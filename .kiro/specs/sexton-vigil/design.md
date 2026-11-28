@@ -64,12 +64,13 @@ Everything below was observed on Kiro Crew 0.13.1 (macOS, 27 Nov 2026) unless it
 | F16 | Real surfaces: command bar entry, composer chip (state from the backend's `statusPath`), sidebar dot. A side-panel tab is accepted but its rendering was not confirmed. | Requirement 17.4 verifies the tab first. |
 | F17 | A Node backend gets `npm install --production` run by the gateway when its folder has a `package.json` and no `node_modules`. | No `package.json` near the backend. No backend dependencies. |
 | F18 | The backend's environment holds `KIROCREW_HOME` and `KIROCREW_APP_NAME`. | The Writer finds its data folder from them, not from a path in the repository. |
+| F19 | Install refuses a `script` or `command` job whose `timeout_secs` (the wake budget) is less than its `timeout` plus 5 seconds. Found while installing the app on 28 Nov 2026. | The rounds job has `timeout 1495` and `timeout_secs 1500`. The manifest check tests the rule. |
 
 ## Components
 
 ### Round script (`scripts/nightly.py` and `scripts/vigil/*.py`)
 
-Entry: `scripts/nightly.py:run(ctx)`, registered as a `script` cron `sexton-vigil-rounds`, `cron_expr "0 * * * *"`, `strict_schedule true`, `timeout 1500`, `timeout_secs 1500`, `silent true`, `persistent_session false`, no `agent`. (Both are 1500 seconds, because one scan of a repository can take minutes. The script stops starting scans 210 seconds before the limit, so that the wait for the Writer and the wake still fit, and it caps each scan at the time left.)
+Entry: `scripts/nightly.py:run(ctx)`, registered as a `script` cron `sexton-vigil-rounds`, `cron_expr "0 * * * *"`, `strict_schedule true`, `timeout 1495`, `timeout_secs 1500`, `silent true`, `persistent_session false`, no `agent`. (Kiro Crew 0.13.1 refuses to install a script job whose `timeout_secs` is less than `timeout` plus 5 seconds, see F19. One scan of a repository can take minutes. The script stops starting scans 210 seconds before the limit, so that the wait for the Writer and the wake still fit, and it caps each scan at the time left.)
 
 Pure modules (no I/O, tested with properties): `snapshot.py` (encode and decode), `diff.py`, `gate.py`, `due.py`, `brief_template.py`, `waiver.py`, `spec_parse.py` (Package spec from a command line), `redact.py`.
 
@@ -206,4 +207,4 @@ The seven open questions of the first draft were settled by the owner. Each deci
 
 ## Findings that changed the design
 
-F1 to F18 in the table above. In particular: F6 (the nightly job cannot write the protected folders, so a Writer is needed), F7 and F8 (the wake is a session opened by the script, not a paused job), and F12 (unpinned packages must be resolved first).
+F1 to F19 in the table above. In particular: F6 (the nightly job cannot write the protected folders, so a Writer is needed), F7 and F8 (the wake is a session opened by the script, not a paused job), and F12 (unpinned packages must be resolved first).

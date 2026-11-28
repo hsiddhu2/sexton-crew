@@ -10,6 +10,7 @@ inclusion: always
 - The UI bundle is served from the app's `ui/` folder: `ui.entry` "dist/index.mjs" is the file `ui/dist/index.mjs`. Scaffold output and one doc page say "relative to the app root". The running gateway resolves it under `ui/`.
 - Scheduled jobs are the `crons` array in `app.json` and need `permissions.cron: true`. Fields that work: `name`, `every`, `cron_expr`, `timezone`, `strict_schedule`, `command`, `script`, `timeout`, `timeout_secs`, `agent`, `message`, `silent`, `persistent_session`, `enabled`.
 - `script` is a Python callable `file.py:function` resolved inside the app. `command` is a single shell command. Both make no model call. Both run inside the OS sandbox, with `node` and `npx` on PATH and network reachable.
+- Install refuses a `script` or `command` job whose `timeout_secs` is less than its `timeout` plus 5 seconds.
 - `enabled: false` registers a paused job. A paused job can still be triggered by hand. A script can trigger it with `ctx.call_tool(server, tool, args)`.
 - A job that is missed because the gateway was down or the machine slept is not replayed.
 - Agent files are JSON (`name`, `model`, `description`, `prompt`, `tools`). The gateway writes each as `<app>--<name>` under the Kiro agents folder.

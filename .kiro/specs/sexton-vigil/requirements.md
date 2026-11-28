@@ -102,7 +102,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 2. THE job SHALL run hourly and SHALL start a Round only when a Round is due: the local time is at or after the configured hour and no completed Round exists for today's Night (Requirement 13).
 3. WHEN a Round starts, THE job SHALL scan each Target in turn, SHALL write the Scan output and the Snapshot to the Staging folder, and SHALL ask the Writer to promote them.
 4. THE job SHALL hold a lock so that two Rounds never run at once and SHALL release it on every exit path.
-5. THE job SHALL finish within its `timeout_secs`, set to 1500, and SHALL write what it finished before the limit with the Round status "partial".
+5. THE job SHALL finish within its `timeout_secs`, set to 1500, and SHALL write what it finished before the limit with the Round status "partial". Its own `timeout` SHALL be 1495, because Kiro Crew needs `timeout_secs` to be at least `timeout` plus 5 seconds.
 6. IF a Target's Scan fails, THEN THE job SHALL record that Target as "unavailable" with the reason and SHALL continue with the other Targets. An unavailable Target SHALL NOT be compared as if it had no packages.
 7. THE job SHALL write a Night log line for each Round with its Night, start and end time, Targets scanned, Changes found, Material changes and whether the Judge was woken.
 8. THE job SHALL make no model call, SHALL send no content of a repository to anything other than Sexton, and SHALL make no network call except those Sexton and `npm view` make.

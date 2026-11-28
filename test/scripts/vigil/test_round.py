@@ -236,7 +236,10 @@ class Failures(Setup):
         for timeout in seen:
             self.assertLessEqual(used + timeout, rounds.TIME_LIMIT_SECONDS)
             used += 400
-        self.assertLessEqual(rounds.TIME_LIMIT_SECONDS + rounds.WRITER_WAIT_SECONDS + rounds.WAKE_MARGIN_SECONDS, 1500)
+        manifest = jload(os.path.join(ROOT, "app.json"))
+        job = next(j for j in manifest["crons"] if j["name"] == "sexton-vigil-rounds")
+        self.assertEqual(rounds.JOB_SECONDS, job["timeout"])
+        self.assertLessEqual(rounds.TIME_LIMIT_SECONDS + rounds.WRITER_WAIT_SECONDS + rounds.WAKE_MARGIN_SECONDS, job["timeout"])
 
     def test_the_time_limit_gives_a_partial_round(self):
         urls = ["https://github.com/o/r%d" % i for i in range(3)]
