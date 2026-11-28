@@ -61,8 +61,8 @@ Every task names the requirements it implements and its tier. Property tests car
   - Acceptance on a real gateway: the button starts a manual Round and the Brief appears.
   - _Requirements: 11.1 to 11.5, 12.2 to 12.5, 13.1 to 13.5_
 
-- [ ] 11. Notification (Tier 1)
-  - One notification on `morning-brief` per Round with an alarm.
+- [x] 11. Notification (Tier 1)
+  - One notification on `morning-brief` per Round with an alarm, pushed by the Writer with its app token, with a marker so that no Round gets two (design F23).
   - _Requirements: 9.5_
 
 - [ ] 12. Platform checks to run before Tier 2 (Tier 1 gate)

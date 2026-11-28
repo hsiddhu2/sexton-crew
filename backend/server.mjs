@@ -1051,12 +1051,76 @@ export async function triggerRounds(ctx) {
   }
 }
 
+// One note on the morning-brief channel for a Round whose Brief holds an alarm, and never a second one. Requirement 9.5.
+export async function notifyAlarms(ctx) {
+  const out = {};
+  for (const name of await listDir(ctx.fsp, ctx.lay.snapshots)) {
+    const match = /^brief-(\d{4}-\d{2}-\d{2}-\d{1,4})\.json$/.exec(name);
+    if (!match) continue;
+    const id = match[1];
+    const marker = path.join(ctx.lay.runtime, `notified-${id}.json`);
+    if (await exists(ctx.fsp, marker)) continue;
+    let brief;
+    try {
+      brief = await readJson(ctx.fsp, path.join(ctx.lay.snapshots, name));
+    } catch {
+      continue;
+    }
+    const alarms = (brief.entries || []).filter((e) => e && e.verdict === "alarm");
+    if (!alarms.length) continue;
+    // A Brief from more than two days ago is marked without a note, so that a first run sends no backlog.
+    const nightMs = Date.parse(`${brief.night}T00:00:00Z`);
+    if (!Number.isFinite(nightMs) || ctx.now() - nightMs > 3 * DAY_MS) {
+      await writeAtomic(ctx.fsp, marker, JSON.stringify({ id, skipped: "older than two days" }) + "\n");
+      out[id] = "skipped";
+      continue;
+    }
+    if (!ctx.gateway || typeof ctx.fetch !== "function") continue;
+    const first = alarms[0];
+    const note = {
+      channel: "morning-brief",
+      title: cleanLine(`Sexton Vigil: ${alarms.length} alarm${alarms.length === 1 ? "" : "s"} for the night of ${brief.night}`, 120),
+      body: cleanLine(`${first.package ?? "a package"} in ${first.target ?? "a target"}: ${first.reason ?? "see the Brief"}`, 280),
+      group_key: `sexton-vigil:${id}`,
+      url: `/apps/${APP_NAME}`,
+    };
+    let status = 0;
+    try {
+      const token = await appToken(ctx);
+      status = (await gatewayCall(ctx, "POST", "/api/notifications/push", token, note)).status;
+    } catch {
+      status = 0;
+    }
+    if (status === 200 || status === 201 || status === 202) {
+      await writeAtomic(ctx.fsp, marker, JSON.stringify({ id, notifiedAt: new Date(ctx.now()).toISOString(), alarms: alarms.length }) + "\n");
+      out[id] = "sent";
+    } else if (status >= 400 && status < 500 && ![401, 403, 408, 429].includes(status)) {
+      await writeAtomic(ctx.fsp, marker, JSON.stringify({ id, refused: status }) + "\n");
+      await appendNightlog(ctx.fsp, ctx.lay, [writerLine(ctx.now(), "warn", `The alarm note for round ${id} was refused by the gateway (${status}).`, `writer-notify:${id}`)]);
+      out[id] = "refused";
+    } else out[id] = "later";
+  }
+  return out;
+}
+
 
 export async function tick(ctx) {
+  // One pass at a time, so a slow pass and the next timer never send the same note twice.
+  if (ctx.ticking) return { skipped: true };
+  ctx.ticking = true;
+  try {
+    return await tickOnce(ctx);
+  } finally {
+    ctx.ticking = false;
+  }
+}
+
+async function tickOnce(ctx) {
   const out = {};
   out.promoted = await promoteAll(ctx);
   out.briefs = await intakeBriefs(ctx);
   out.timeouts = await judgeTimeouts(ctx);
+  out.notified = await notifyAlarms(ctx);
   return out;
 }
 
