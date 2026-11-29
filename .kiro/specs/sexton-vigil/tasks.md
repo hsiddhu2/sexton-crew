@@ -129,6 +129,11 @@ Every task names the requirements it implements and its tier. Property tests car
   - Tests: the axios replay yields an alarm that cites the recorded reason and time, P17 for both replays, a real Round refusing `recordedHistory` and a live scan dropping it, the page test for the axios replay.
   - _Requirements: 12.6, 12.11, 12.12_
 
+- [x] 25. Plain words on "Try to fool it" (Tier 1)
+  - The `fool` route names the change each false entry claims to judge. The page shows each entry as a claim in words, then "Refused:" and the failed checks in plain words. No change id unless no package can be named.
+  - Tests: the route names the package, kind and verdict of each entry. The page test reads each block word for word and finds no change id of a real change.
+  - _Requirements: 8.11_
+
 ## Proof on Kiro Crew 0.13.1
 
 ### First runs (28 Nov 2026)

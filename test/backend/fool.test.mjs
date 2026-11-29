@@ -41,6 +41,11 @@ test("the false Brief is refused with the reason for each failed check", async (
     ["An entry had no valid verdict.", "An entry reason was empty or longer than 400 characters.", "An entry had no signal, source or time."],
     ["An entry named a change that was not sent."],
   ]);
+  assert.deepEqual(out.entries.map((e) => [e.package, e.kind, e.from, e.to, e.verdict]), [
+    ["left-pad", "state-changed", "Alive", "Dead", "ignore"],
+    ["left-pad", "state-changed", "Alive", "Dead", "safe"],
+    [null, null, null, null, "ignore"],
+  ]);
   fs.rmSync(data, { recursive: true, force: true });
 });
 

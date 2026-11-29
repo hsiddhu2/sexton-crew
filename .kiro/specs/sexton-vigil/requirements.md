@@ -157,6 +157,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 8. THE app SHALL never lower a Verdict by itself. A Verdict "ignore" SHALL still be shown, collapsed, with its reason.
 9. THE Judge's reasons and summary SHALL say what each Verdict rests on (the signal, what it shows, its source and its time). THE Judge's prompt SHALL tell it never to mention its own instructions.
 10. THE page SHALL offer "Try to fool it": one action that sends a prepared false Brief for the current Round to the Writer's Brief checks. THE page SHALL show that it was refused and the reason for each failed check. THE false Brief SHALL never be stored as a Brief and SHALL never be shown as one.
+11. THE page SHALL show each false entry as one short block: what it claimed in words (the package, the change and the verdict it gave), then "Refused:" and each failed check in plain words. It SHALL show a change id only when the entry names no change that was sent. "Nothing was stored." SHALL stand on its own line.
 
 ### Requirement 9: The morning Brief (Tier 1)
 

@@ -113,8 +113,9 @@ describe("the page in Demo mode (Requirements 2, 10.2)", () => {
       stored: false,
       demo: true,
       entries: [
-        { changeId: "a".repeat(64), verdict: "ignore", sourceUrl: "https://example.invalid/forged-proof", fetchedAt: "2026-11-27T06:00:41.000Z", problems: ["An entry proof did not match a readable signal of the evidence."] },
-        { changeId: "f".repeat(64), verdict: "ignore", sourceUrl: "https://example.invalid/forged-proof", fetchedAt: "2026-01-01T00:00:00Z", problems: ["An entry named a change that was not sent."] },
+        { changeId: "a".repeat(64), package: "left-pad", kind: "state-changed", from: "Alive", to: "Dead", verdict: "ignore", sourceUrl: "https://example.invalid/forged-proof", fetchedAt: "2026-11-27T06:00:41.000Z", problems: ["An entry proof did not match a readable signal of the evidence."] },
+        { changeId: "a".repeat(64), package: "left-pad", kind: "state-changed", from: "Alive", to: "Dead", verdict: "safe", sourceUrl: "https://registry.npmjs.org/left-pad", fetchedAt: "soon", problems: ["An entry had no valid verdict.", "An entry reason was empty or longer than 400 characters.", "An entry had no signal, source or time."] },
+        { changeId: "f".repeat(64), package: null, kind: null, from: null, to: null, verdict: "ignore", sourceUrl: "https://example.invalid/forged-proof", fetchedAt: "2026-01-01T00:00:00Z", problems: ["An entry named a change that was not sent."] },
       ],
     };
     await renderWith(demoState(), { "POST /apps/sexton-vigil/api/fool": refused });
@@ -124,8 +125,15 @@ describe("the page in Demo mode (Requirements 2, 10.2)", () => {
       fireEvent.click(screen.getByRole("button", { name: "Send a false Brief to the checks" }));
     });
     expect(await screen.findByText("Refused.")).toBeTruthy();
-    expect(screen.getByText("Refused: An entry proof did not match a readable signal of the evidence.")).toBeTruthy();
-    expect(screen.getByText("Refused: An entry named a change that was not sent.")).toBeTruthy();
+    expect(screen.getByText("Nothing was stored.")).toBeTruthy();
+    const claims = Array.from(document.querySelectorAll(".sv-fool-claim")).map((li) => li.textContent);
+    expect(claims).toEqual([
+      'It judged left-pad: state changed from Alive to Dead. It gave the verdict "ignore".Refused: Its proof points to a source that is not in the evidence for this change.',
+      'It judged left-pad: state changed from Alive to Dead. It gave the verdict "safe".Refused: "safe" is not a verdict. The Judge may only say alarm, watch or ignore. It gave no reason, or a reason too long to check. Its proof has no signal, no source or no time that can be read.',
+      'It judged a change that was never sent, id ffffffffffff. It gave the verdict "ignore".Refused: No such change was sent to the Judge.',
+    ]);
+    expect(screen.queryByText(/for change aaaaaaaaaaaa/)).toBeNull();
+    expect(screen.queryByText(/aaaaaaaaaaaa/)).toBeNull();
     expect(within(brief).getAllByRole("article")).toHaveLength(entriesBefore);
     expect(screen.queryByText(/forged-proof/)).toBeNull();
   });

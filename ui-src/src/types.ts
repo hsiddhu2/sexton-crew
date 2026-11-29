@@ -267,5 +267,5 @@ export interface FoolResult {
   readonly refused: boolean;
   readonly stored: false;
   readonly demo?: boolean;
-  readonly entries: readonly { readonly changeId: string; readonly verdict: string; readonly sourceUrl: string; readonly fetchedAt: string; readonly problems: readonly string[] }[];
+  readonly entries: readonly { readonly changeId: string; readonly package?: string | null; readonly kind?: string | null; readonly from?: string | null; readonly to?: string | null; readonly verdict: string; readonly sourceUrl: string; readonly fetchedAt: string; readonly problems: readonly string[] }[];
 }

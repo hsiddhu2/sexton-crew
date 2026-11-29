@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Api } from "../api";
 import { ApiError } from "../api";
 import type { FoolResult } from "../types";
+import { claimText, plainProblem } from "../logic/fool-words";
 import { OutsideText } from "./outside-text";
 
 export const FOOL_NOTE = "This sends a prepared false Brief for the current round to the Writer's Brief checks. It cites a source that is not in the evidence, gives a verdict that does not exist and judges a change that was never sent. It is never stored and never shown as a Brief.";
@@ -33,19 +34,21 @@ export function FoolBox({ api }: { readonly api: Api }) {
       {result ? (
         <div role="status" aria-labelledby="sv-fool">
           <p>
-            <strong>{result.refused ? "Refused." : "Not all of it was refused."}</strong> Nothing was stored. Round {result.roundId}.
+            <strong>{result.refused ? "Refused." : "Not all of it was refused."}</strong>
           </p>
+          <p>
+            <strong>Nothing was stored.</strong>
+          </p>
+          <p className="sv-meta">The false Brief was written for round {result.roundId}.</p>
           <ol>
             {result.entries.map((e, i) => (
-              <li key={i}>
-                <span className="sv-mono">
-                  <OutsideText value={`${e.verdict} for change ${e.changeId.slice(0, 12)}`} max={80} />
-                </span>
-                <ul>
-                  {e.problems.map((p) => (
-                    <li key={p}>Refused: {p}</li>
-                  ))}
-                </ul>
+              <li key={i} className="sv-fool-claim">
+                <p>
+                  <OutsideText value={claimText(e)} max={300} />
+                </p>
+                <p>
+                  <strong>Refused:</strong> <OutsideText value={e.problems.map((p) => plainProblem(p, e)).join(" ")} max={500} />
+                </p>
               </li>
             ))}
           </ol>

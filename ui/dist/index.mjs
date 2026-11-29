@@ -1007,6 +1007,26 @@ function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone =
 		]
 	});
 }
+// src/logic/fool-words.ts
+function claimText(e) {
+	const verdict = `It gave the verdict "${e.verdict}".`;
+	if (!e.package) return `It judged a change that was never sent, id ${e.changeId.slice(0, 12)}. ${verdict}`;
+	const span = e.from || e.to ? ` from ${e.from ?? "none"} to ${e.to ?? "none"}` : "";
+	return `It judged ${e.package}: ${kindText(e.kind ?? "").toLowerCase()}${span}. ${verdict}`;
+}
+function plainProblem(problem, e) {
+	switch (problem) {
+		case "An entry named a change that was not sent.": return "No such change was sent to the Judge.";
+		case "A second entry named the same change.": return "The same change was judged twice.";
+		case "An entry had no valid verdict.": return `"${e.verdict}" is not a verdict. The Judge may only say alarm, watch or ignore.`;
+		case "An entry reason was empty or longer than 400 characters.": return "It gave no reason, or a reason too long to check.";
+		case "An entry had no signal, source or time.": return "Its proof has no signal, no source or no time that can be read.";
+		case "An entry proof did not match a readable signal of the evidence.": return "Its proof points to a source that is not in the evidence for this change.";
+		case "An entry cited recorded history, which only a replay may cite.": return "It cites recorded history, which only a replay may cite.";
+		case "An entry named a safe version that is not in the evidence.": return "It names a safe version that Sexton did not propose.";
+		default: return problem;
+	}
+}
 // src/components/fool-box.tsx
 var FOOL_NOTE = "This sends a prepared false Brief for the current round to the Writer's Brief checks. It cites a source that is not in the evidence, gives a verdict that does not exist and judges a change that was never sent. It is never stored and never shown as a Brief.";
 function FoolBox({ api }) {
@@ -1041,18 +1061,32 @@ function FoolBox({ api }) {
 			result ? /* @__PURE__ */ jsxs("div", {
 				role: "status",
 				"aria-labelledby": "sv-fool",
-				children: [/* @__PURE__ */ jsxs("p", { children: [
-					/* @__PURE__ */ jsx("strong", { children: result.refused ? "Refused." : "Not all of it was refused." }),
-					" Nothing was stored. Round ",
-					result.roundId,
-					"."
-				] }), /* @__PURE__ */ jsx("ol", { children: result.entries.map((e, i) => /* @__PURE__ */ jsxs("li", { children: [/* @__PURE__ */ jsx("span", {
-					className: "sv-mono",
-					children: /* @__PURE__ */ jsx(OutsideText, {
-						value: `${e.verdict} for change ${e.changeId.slice(0, 12)}`,
-						max: 80
-					})
-				}), /* @__PURE__ */ jsx("ul", { children: e.problems.map((p) => /* @__PURE__ */ jsxs("li", { children: ["Refused: ", p] }, p)) })] }, i)) })]
+				children: [
+					/* @__PURE__ */ jsx("p", { children: /* @__PURE__ */ jsx("strong", { children: result.refused ? "Refused." : "Not all of it was refused." }) }),
+					/* @__PURE__ */ jsx("p", { children: /* @__PURE__ */ jsx("strong", { children: "Nothing was stored." }) }),
+					/* @__PURE__ */ jsxs("p", {
+						className: "sv-meta",
+						children: [
+							"The false Brief was written for round ",
+							result.roundId,
+							"."
+						]
+					}),
+					/* @__PURE__ */ jsx("ol", { children: result.entries.map((e, i) => /* @__PURE__ */ jsxs("li", {
+						className: "sv-fool-claim",
+						children: [/* @__PURE__ */ jsx("p", { children: /* @__PURE__ */ jsx(OutsideText, {
+							value: claimText(e),
+							max: 300
+						}) }), /* @__PURE__ */ jsxs("p", { children: [
+							/* @__PURE__ */ jsx("strong", { children: "Refused:" }),
+							" ",
+							/* @__PURE__ */ jsx(OutsideText, {
+								value: e.problems.map((p) => plainProblem(p, e)).join(" "),
+								max: 500
+							})
+						] })]
+					}, i)) })
+				]
 			}) : null,
 			problem ? /* @__PURE__ */ jsx("p", {
 				className: "sv-level-error",
