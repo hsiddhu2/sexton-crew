@@ -178,6 +178,21 @@ Every task names the requirements it implements and its tier. Property tests car
 - Not checked: whether the hourly job fires after the machine wakes from sleep. The machine was not put to sleep.
 - The Judge was woken 3 times in these checks.
 
+### Second live checks (29 Nov 2026, times in UTC)
+
+- The app was updated in place from a fresh checkout of the newest commit, installed as a local folder. Kiro Crew 0.13.1 refuses to install an app that is already installed, so `kirocrew app update` read the same folder. Its data stayed. The installed files matched the commit, with the same page bundle hash.
+- The quiet spell left on `lodash` read "Kept quiet by you until 6 December 2026" and ended at once from "Stop keeping it quiet". The quiet list on disk was empty after it. This proves the JSON content type fix on the real dashboard.
+- One entry was added to the owner's user MCP file, with the owner's approval: a server named `sexton` started with `npx -y sexton-mcp@0.1.0`. A backup was taken first. Every earlier entry stayed the same.
+- Round 5, 17:24 to 17:32, from the run button: the Workspace target listed two npm packages, `lodash` 4.17.21 from the throwaway folder and `sexton-mcp` 0.1.0, Alive, started by the server `sexton` in the user MCP file. It listed 14 servers as "not an npm package", among them the nine other servers of the user MCP file. The repository scan hit the 300-second limit again. Only that target was shown as unavailable, and the Round ended as partial with the Workspace scanned. This proves design F27 on a real gateway.
+- The gate sent two changes: the new package `sexton-mcp` and the unreadable repository. The Judge was woken at 17:32:24. Its Brief gave `sexton-mcp` a watch on the `provenance` signal and left the unreadable repository not judged. Every proof matched.
+- "Send a false Brief to the checks" on Round 5 was refused. Each false entry was shown as a claim in words, followed by the failed checks in plain words.
+- "Replay this night: axios" gave one material change, the change from Alive to Possessed. The stored Brief passed the checks with one alarm on `recordedHistory`, recorded at 00:21:58 UTC. "Run it with the Judge" woke the Judge at 17:47:05. Its own Brief also passed the checks with one alarm on `recordedHistory`, `https://registry.npmjs.org/axios` and the same time.
+- Every time on both replay screens read in UTC. The times of the real Rounds read in GMT-8, the zone set in the settings.
+- Round 6 started at 17:47 with the trigger `scheduled`, while the Sexton command was set to a command that does not exist. It failed with "Sexton unavailable. command not found", and the page showed "The last round failed." with the reason. The command was then set back to `npx --yes sexton@0.1.0`.
+- Round 7, 17:51 to 17:56, from the run button: complete, with both targets scanned. Its Night log line read "It took 5 minutes 19 seconds" and named no clock time. Compared with the last Round that read both targets, the gate sent one change, the new package `sexton-mcp`. The Judge was woken at 17:56:19 and its Brief gave a watch with matching proof.
+- Round 8 started on the hour at 18:00 with the trigger `scheduled`. Tonight had no complete scheduled Round, because Rounds 3 and 6 had failed, so the hourly job found the night still due. Both scans hit the 300-second limit. The gate sent the two unreadable targets and the Judge was woken at 18:10:20. Its entries cited no readable signal, so the Writer refused them and showed both changes as not judged. The gateway was stopped right after.
+- The Judge was woken 4 times in these checks: Round 5, the axios replay, Round 7 and Round 8. Round 8 was not asked for.
+
 ## Tier map
 
 | Tier | Requirements |
