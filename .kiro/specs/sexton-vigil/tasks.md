@@ -100,6 +100,12 @@ Every task names the requirements it implements and its tier. Property tests car
   - Tests: the Judge prompt test, the page test for the kept-quiet words, the template Brief test.
   - _Requirements: 8.9, 16.7_
 
+- [ ] 20. A fresh Judge session every Round (Tier 1)
+  - `wake.py` names the session after the Round, because the gateway reuses the session it already has for a name (design F26).
+  - Tests: a fake that hands back a session by name, as the gateway does, gets one session per Round. Two Rounds with an alarm open two sessions.
+  - Acceptance on a real gateway: two Rounds with an alarm open two sessions.
+  - _Requirements: 8.1_
+
 ## Proof on Kiro Crew 0.13.1
 
 ### First runs (28 Nov 2026)

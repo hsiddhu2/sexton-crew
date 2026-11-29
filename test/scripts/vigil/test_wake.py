@@ -32,7 +32,7 @@ class WakeTest(unittest.TestCase):
     def test_one_session_one_message(self):
         ctx = FakeCtx()
         slot = wake.wake_judge(ctx, INFO)
-        self.assertEqual((slot, ctx.opened, len(ctx.sent)), ("slot-1", [("sexton-vigil-judge", "sexton-vigil-judge")], 1))
+        self.assertEqual((slot, ctx.opened, len(ctx.sent)), ("slot-1", [("sexton-vigil-judge-2026-11-28-1", "sexton-vigil-judge")], 1))
         message = ctx.sent[0][1]
         for part in ("2026-11-28-1", "2026-11-28", INFO["evidence"], INFO["dropbox"]):
             self.assertIn(part, message)
@@ -41,6 +41,20 @@ class WakeTest(unittest.TestCase):
         ctx = FakeCtx(fail_first=True)
         wake.wake_judge(ctx, INFO)
         self.assertEqual([agent for _, agent in ctx.opened], ["sexton-vigil-judge", "sexton-vigil--sexton-vigil-judge"])
+        self.assertEqual({name for name, _ in ctx.opened}, {"sexton-vigil-judge-2026-11-28-1"})
+
+    def test_every_round_with_an_alarm_opens_a_session_of_its_own(self):
+        # The gateway hands back the session it already has for a name. A fake that does the same shows the reuse.
+        class NamedSlots(FakeCtx):
+            def open_session(self, name="", *, folder_id="", agent="", model=""):
+                self.opened.append((name, agent))
+                return "slot-for-" + name
+
+        ctx = NamedSlots()
+        ids = ["2026-11-28-1", "2026-11-28-2", "2026-11-29-1", "2026-11-29-10"]
+        slots = [wake.wake_judge(ctx, dict(INFO, roundId=i)) for i in ids]
+        self.assertEqual(len(set(slots)), len(ids), "two rounds shared one Judge session")
+        self.assertEqual([slot for slot, _ in ctx.sent], slots)
 
     def test_no_context_is_an_error_not_a_silent_pass(self):
         with self.assertRaises(RuntimeError):
@@ -68,6 +82,14 @@ class WakeTest(unittest.TestCase):
         out = rounds.execute(env())
         self.assertTrue(out["woke"])
         self.assertEqual((len(ctx.opened), len(ctx.sent)), (1, 1))
+        self.assertEqual(ctx.opened[0][0], "sexton-vigil-judge-" + out["roundId"])
+        sexton.overrides["alpha"] = {"state": "Possessed"}
+        clock.set("2026-11-28T07:00:00Z")
+        open(os.path.join(data, "runtime", "request.json"), "w").write("{}")
+        again = rounds.execute(env())
+        self.assertTrue(again["woke"])
+        self.assertNotEqual(again["roundId"], out["roundId"])
+        self.assertEqual([name for name, _ in ctx.opened], ["sexton-vigil-judge-" + out["roundId"], "sexton-vigil-judge-" + again["roundId"]])
 
 
 class JudgeFilesTest(unittest.TestCase):

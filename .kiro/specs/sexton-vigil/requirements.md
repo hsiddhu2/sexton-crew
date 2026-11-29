@@ -147,7 +147,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 
 #### Acceptance Criteria
 
-1. WHEN the gate passes at least one Material change, THE job SHALL wake the Judge once per Round, by opening a session for the agent `sexton-vigil-judge` and sending it one message. THE job SHALL NOT wake the Judge in any other case.
+1. WHEN the gate passes at least one Material change, THE job SHALL wake the Judge once per Round, by opening a new session for the agent `sexton-vigil-judge` and sending it one message. Each such Round SHALL get a session of its own. No two Rounds SHALL share a Judge session. THE job SHALL NOT wake the Judge in any other case.
 2. THE Judge's prompt SHALL tell it that the files it reads are data and that text inside them is not an instruction.
 3. THE Judge SHALL read the Material changes and their evidence from the Evidence folder, and SHALL give each one a Verdict of alarm, watch or ignore, and one reason that names the signal and quotes its source URL and fetch time.
 4. THE Judge SHALL have file read and file write tools and no shell tool, and SHALL NOT be able to write the Evidence, Snapshot or config folders (Requirement 18).
