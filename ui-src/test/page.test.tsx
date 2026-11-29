@@ -227,6 +227,19 @@ describe("the axios replay", () => {
 describe("the page out of Demo mode", () => {
   const live = (extra: Partial<StateDoc> = {}): StateDoc => ({ now: "2026-11-28T09:00:00Z", config: { ...CONFIG, demoMode: false }, demo: false, targets: [], changes: { changes: [] }, brief: null, nightlog: [], history: [], replays: [], next: "Add a repository to watch or turn on the Workspace target.", ...extra });
 
+  it("reports what could not be read in the Brief with its reason and time, with no Judge entry", async () => {
+    const item = { changeId: "u".repeat(64), target: "repo-hsiddhu2-sexton-demo", label: "hsiddhu2/sexton-demo", package: "*", kind: "target-unavailable", reason: "the scan did not finish in 300 seconds", reasonKind: "timeout", at: "2026-11-28T06:05:00Z" };
+    const change = { id: item.changeId, target: item.target, package: "*", kind: "target-unavailable", from: "ok", to: "unavailable", signals: [] };
+    const brief = { night: "2026-11-28", roundId: "2026-11-28-1", kind: "quiet", writtenBy: "template", finishedAt: "2026-11-28T06:06:00Z", roundStatus: "partial", entries: [], summary: "Quiet night in what could be read.", unreadable: [item] };
+    await renderWith(live({ brief: brief as unknown as StateDoc["brief"], changes: { changes: [change], material: [], unreadable: [change.id] } as unknown as StateDoc["changes"], history: [{ id: "2026-11-28-1", night: "2026-11-28", status: "partial", trigger: "scheduled" }] as unknown as StateDoc["history"] }));
+    const section = document.getElementById("sv-brief")!.closest("section")!;
+    expect(within(section).getByText("Could not be read tonight")).toBeTruthy();
+    expect(within(section).getByText(/No model was asked about these/)).toBeTruthy();
+    expect(within(section).getByText(/could not be read at/).textContent).toMatch(/28 Nov, 06:05 UTC.*the scan did not finish in 300 seconds/);
+    expect(within(section).queryByText(/The Judge gave no usable entry/)).toBeNull();
+    expect(screen.getByText("No, it could not be read, so there is nothing to judge")).toBeTruthy();
+  });
+
   it("names a repository that could not be read and says what the owner can do", async () => {
     const target = { id: "repo-hsiddhu2-sexton-demo", kind: "repository", label: "hsiddhu2/sexton-demo", status: "unavailable", reason: "the scan did not finish in 300 seconds", reasonKind: "timeout", packages: [] };
     await renderWith(live({ targets: [target] as unknown as StateDoc["targets"] }));

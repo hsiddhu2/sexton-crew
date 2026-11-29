@@ -297,3 +297,18 @@ test("P12 a missing or broken candidate gives every change not judged and no inv
     assert.ok(brief.entries.every((e) => e.verdict === "not-judged"));
   }
 });
+
+test("what could not be read is kept beside the Judge's entries, never judged, and a malformed list is left out with a note", async () => {
+  const { buildBrief: build, unreadableProblem, templateBriefProblem } = await import("../../backend/server.mjs");
+  const item = { changeId: "u".repeat(64), target: "repo-hsiddhu2-sexton-demo", label: "hsiddhu2/sexton-demo", package: "*", kind: "target-unavailable", reason: "the scan did not finish in 300 seconds", reasonKind: "timeout", at: "2026-11-29T18:05:00Z" };
+  const judgeInput = { night: "2026-11-29", roundId: "2026-11-29-9", round: { status: "partial" }, changes: [], unreadable: [item] };
+  const kept = build({ judgeInput, candidate: null, now: 0, writtenBy: "judge" });
+  assert.deepEqual(kept.unreadable, [item]);
+  assert.deepEqual(kept.entries, []);
+  const bad = build({ judgeInput: { ...judgeInput, unreadable: [{ ...item, kind: "state-changed" }] }, candidate: null, now: 0, writtenBy: "judge" });
+  assert.deepEqual(bad.unreadable, []);
+  assert.ok(bad.notes.some((n) => /could not be read, so it is left out/.test(n)));
+  assert.equal(unreadableProblem([{ ...item, reason: "x".repeat(201) }]), "an unreadable item has no short reason and time");
+  const template = { kind: "quiet", writtenBy: "template", entries: [], summary: "s", firstLook: [], unreadable: [{ ...item, kind: "advisory-added" }], night: "2026-11-29" };
+  assert.throws(() => templateBriefProblem(template, "2026-11-29"), /unknown kind/);
+});

@@ -8,6 +8,7 @@ import { StateChip } from "./state-chip";
 // Every Change of the last round, with what the gate did with it. Requirement 10.2.
 export function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone = "UTC" }: { readonly doc: ChangesDoc; readonly targets: readonly Target[]; readonly demo: boolean; readonly firstNight: boolean; readonly olderShown: boolean; readonly timeZone?: string }) {
   const material = new Set(doc.material ?? []);
+  const unreadable = new Set(doc.unreadable ?? []);
   const quiet = new Map((doc.keptQuiet ?? []).map((k) => [k.change.id, k.waiver.expiresAt] as const));
   const label = (id: string) => targets.find((t) => t.id === id)?.label ?? id;
   return (
@@ -56,7 +57,7 @@ export function ChangesSection({ doc, targets, demo, firstNight, olderShown, tim
                   </td>
                   <td>{c.state ? <StateChip state={c.state} /> : null}</td>
                   <td className="sv-mono">{c.remedy?.safeVersion ? <OutsideText value={c.remedy.safeVersion} max={80} /> : "none proposed"}</td>
-                  <td>{material.has(c.id) ? "Yes, material" : quiet.has(c.id) ? `No, kept quiet by you until ${formatDate(quiet.get(c.id), timeZone)}` : "No, not material"}</td>
+                  <td>{material.has(c.id) ? "Yes, material" : unreadable.has(c.id) ? "No, it could not be read, so there is nothing to judge" : quiet.has(c.id) ? `No, kept quiet by you until ${formatDate(quiet.get(c.id), timeZone)}` : "No, not material"}</td>
                 </tr>
               ))}
             </tbody>

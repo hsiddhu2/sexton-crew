@@ -262,11 +262,25 @@ export function firstLookProblem(parts) {
   return null;
 }
 
+// What could not be read tonight. The job writes it, never the Judge. Requirement 7.7.
+export const UNREADABLE_KINDS = ["target-unavailable", "package-unavailable"];
+export function unreadableProblem(items) {
+  if (!Array.isArray(items) || items.length > 50) return "unreadable is not a list of at most 50 items";
+  for (const item of items) {
+    if (!item || typeof item !== "object" || typeof item.target !== "string" || typeof item.label !== "string" || typeof item.package !== "string") return "an unreadable item has no target";
+    if (!UNREADABLE_KINDS.includes(item.kind)) return "an unreadable item has an unknown kind";
+    if (typeof item.reason !== "string" || item.reason.length > 200 || typeof item.at !== "string" || item.at.length > 40) return "an unreadable item has no short reason and time";
+  }
+  return null;
+}
+
 export function templateBriefProblem(value, night) {
   if (!value || typeof value !== "object") throw new RejectError("brief is not an object");
   if (!BRIEF_KINDS.includes(value.kind)) throw new RejectError("a template brief is neither first-look nor quiet");
   const partProblem = firstLookProblem(value.firstLook ?? []);
   if (partProblem) throw new RejectError(partProblem);
+  const unreadable = unreadableProblem(value.unreadable ?? []);
+  if (unreadable) throw new RejectError(unreadable);
   if (value.kind === "first-look" && (!Array.isArray(value.firstLook) || value.firstLook.length === 0)) throw new RejectError("a first-look brief has no first-look part");
   if (value.kind === "quiet" && Array.isArray(value.firstLook) && value.firstLook.length) throw new RejectError("a quiet brief cannot hold a first-look part");
   if (value.writtenBy !== "template") throw new RejectError("a staged brief must be a template brief");
@@ -434,6 +448,13 @@ function firstLookOf(judgeInput, notes) {
   return [];
 }
 
+function unreadableOf(judgeInput, notes) {
+  if (judgeInput.unreadable === undefined) return [];
+  if (unreadableProblem(judgeInput.unreadable) === null) return judgeInput.unreadable;
+  notes.push("The list of what could not be read tonight could not be read, so it is left out.");
+  return [];
+}
+
 export function buildBrief({ judgeInput, candidate, now, writtenBy, reason, recorded = false }) {
   const changes = judgeInput.changes;
   const byId = new Map(changes.map((change) => [change.id, change]));
@@ -483,6 +504,7 @@ export function buildBrief({ judgeInput, candidate, now, writtenBy, reason, reco
     entries,
     summary,
     firstLook: firstLookOf(judgeInput, notes),
+    unreadable: unreadableOf(judgeInput, notes),
     keptQuiet: Array.isArray(judgeInput.keptQuiet) ? judgeInput.keptQuiet : [],
     leftOut: Number.isInteger(judgeInput.leftOut) ? judgeInput.leftOut : 0,
     notes,

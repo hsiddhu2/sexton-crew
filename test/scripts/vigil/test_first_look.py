@@ -72,7 +72,7 @@ class FirstLookProperty(unittest.TestCase):
             if brief["kind"] != "first-look":
                 continue
             ran += 1
-            named = brief["summary"].split("nothing that matters changed in ")[-1] if "nothing that matters changed in " in brief["summary"] else ""
+            named = brief["summary"].split("nothing that matters changed in ")[-1].split(".")[0] if "nothing that matters changed in " in brief["summary"] else ""
             for label in unread:
                 self.assertNotIn(label, named)
             for part in brief["firstLook"]:

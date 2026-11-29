@@ -79,6 +79,7 @@ def _target_unavailable_change(old_target, new_target, scan_time):
         "kind": "target-unavailable",
         "from": frm,
         "to": to,
+        "reasonKind": new_target.get("reasonKind"),
         "state": "Dead",
         "possessing": False,
         "severity": None,

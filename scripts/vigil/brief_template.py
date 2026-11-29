@@ -94,6 +94,39 @@ def _part_text(part):
     return "%s: %d package(s) scanned, already %s.%s" % (part["label"], part["scanned"], ", ".join(found), unread_text)
 
 
+MAX_UNREADABLE = 50
+
+
+def unreadable_items(changes, labels):
+    """What could not be read tonight, with the reason and the time, for the Brief. No model reads these."""
+    out = []
+    for change in changes[:MAX_UNREADABLE]:
+        signal = (change.get("signals") or [{}])[0]
+        out.append(
+            {
+                "changeId": change["id"],
+                "target": change["target"],
+                "label": str(labels.get(change["target"], change["target"]))[:200],
+                "package": change["package"],
+                "kind": change["kind"],
+                "reason": str(signal.get("reason", "it could not be read"))[:200],
+                "reasonKind": change.get("reasonKind"),
+                "at": str(signal.get("fetchedAt", ""))[:40],
+            }
+        )
+    return out
+
+
+def unreadable_text(items):
+    parts = []
+    for item in items[:5]:
+        what = item["label"] if item["package"] == "*" else "%s in %s" % (item["package"], item["label"])
+        parts.append("%s could not be read tonight: %s." % (what, item["reason"]))
+    if len(items) > 5:
+        parts.append("%d more could not be read." % (len(items) - 5))
+    return " ".join(parts)
+
+
 def _base(night, round_id, round_info, counts, kind, summary, kept_quiet, left_out):
     return {
         "schema": 1,
@@ -109,6 +142,7 @@ def _base(night, round_id, round_info, counts, kind, summary, kept_quiet, left_o
         "firstLook": [],
         "keptQuiet": list(kept_quiet or []),
         "leftOut": left_out,
+        "unreadable": [],
         "notes": [],
     }
 
@@ -121,20 +155,23 @@ def kept_quiet_text(kept_quiet, shown=5):
     return " ".join(parts)
 
 
-def first_look_brief(night, round_id, round_info, counts, parts, compared_labels=(), kept_quiet=None, left_out=0):
+def first_look_brief(night, round_id, round_info, counts, parts, compared_labels=(), kept_quiet=None, left_out=0, unreadable=()):
     """The Brief of a Round in which at least one Target had no earlier Snapshot. It is never an all-clear."""
     lines = ["First look. This is the first round for %d target(s), so there is nothing to compare yet. Changes are reported from the next night." % len(parts)]
     lines.extend(_part_text(p) for p in parts[:MAX_PARTS])
     if compared_labels:
         lines.append("Compared with the last round, nothing that matters changed in %s." % ", ".join(compared_labels))
+    if unreadable:
+        lines.append(unreadable_text(unreadable))
     if kept_quiet:
         lines.append(kept_quiet_text(kept_quiet))
     brief = _base(night, round_id, round_info, counts, "first-look", " ".join(lines), kept_quiet, left_out)
     brief["firstLook"] = list(parts[:MAX_PARTS])
+    brief["unreadable"] = list(unreadable)
     return brief
 
 
-def quiet_brief(night, round_id, round_info, counts, baseline_night=None, kept_quiet=None, left_out=0):
+def quiet_brief(night, round_id, round_info, counts, baseline_night=None, kept_quiet=None, left_out=0, unreadable=()):
     """The Brief of a Round in which every Target was compared and nothing was material.
 
     It says only that nothing that matters changed. It never says a package is healthy.
@@ -152,6 +189,10 @@ def quiet_brief(night, round_id, round_info, counts, baseline_night=None, kept_q
         text = "Quiet night, but not a clean one. Nothing that matters changed%s in %d package(s) in %d target(s). %d signal(s) that could be read last time could not be read tonight, so they say nothing either way." % (since, packages, targets, signals)
     else:
         text = "Quiet night. Nothing that matters changed%s in %d package(s) in %d target(s). %s" % (since, packages, targets, QUIET_LINE)
+    if unreadable:
+        text += " " + unreadable_text(unreadable)
     if kept_quiet:
         text += " " + kept_quiet_text(kept_quiet)
-    return _base(night, round_id, round_info, counts, "quiet", text, kept_quiet, left_out)
+    brief = _base(night, round_id, round_info, counts, "quiet", text, kept_quiet, left_out)
+    brief["unreadable"] = list(unreadable)
+    return brief

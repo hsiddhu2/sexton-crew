@@ -9,6 +9,7 @@ import { DemoTag } from "./demo-tag";
 import { FirstLook } from "./first-look";
 import { Icon } from "./icon";
 import { OutsideText } from "./outside-text";
+import { unreadableAdvice } from "../logic/unreadable";
 
 export interface BriefSectionProps {
   readonly brief: Brief | null;
@@ -92,6 +93,24 @@ function BriefBody({ brief, timeZone }: { readonly brief: Brief; readonly timeZo
         <OutsideText value={brief.summary} max={3000} />
       </p>
       {brief.firstLook && brief.firstLook.length ? <FirstLook parts={brief.firstLook} timeZone={timeZone} /> : null}
+      {brief.unreadable && brief.unreadable.length ? (
+        <div className="sv-group">
+          <h3 className="sv-group-head">
+            Could not be read tonight <span className="sv-count">{brief.unreadable.length}</span>
+          </h3>
+          <p className="sv-note">No model was asked about these. There was nothing to judge.</p>
+          <ul className="sv-list">
+            {brief.unreadable.map((u) => (
+              <li key={u.changeId}>
+                <strong>
+                  <OutsideText value={u.package === "*" ? u.label : `${u.package} in ${u.label}`} max={300} />
+                </strong>{" "}
+                could not be read at <time dateTime={u.at}>{formatTime(u.at, timeZone)}</time>. Reason: <OutsideText value={u.reason} max={200} />. {unreadableAdvice(u.reasonKind)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {groups.map((g) => (
         <div className="sv-group" key={g.verdict}>
           <h3 className="sv-group-head">

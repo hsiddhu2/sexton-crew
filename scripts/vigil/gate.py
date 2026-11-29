@@ -3,13 +3,15 @@ from . import snapshot as snap
 from . import waiver as wv
 
 CAP = 25
+# A target or package that could not be read has no signal a verdict could cite. It is reported with no model call.
+UNREADABLE_KINDS = ("target-unavailable", "package-unavailable")
 WORKSPACE_MATERIAL_KINDS = ("version-changed", "publisher-change", "new-package", "removed-package")
 
 
 def is_material(change):
     kind = change["kind"]
-    if kind in ("target-unavailable", "package-unavailable"):
-        return True
+    if kind in UNREADABLE_KINDS:
+        return False
     if change.get("possessing"):
         return True
     if kind == "state-changed":
@@ -38,10 +40,14 @@ def triage_key(change):
 def gate(changes, waivers, now):
     """Split Changes into those sent to the Judge, those kept quiet and a count of the rest.
 
-    Returns {"material", "keptQuiet", "leftOut", "ignored", "materialTotal"}.
+    Returns {"material", "unreadable", "keptQuiet", "leftOut", "ignored", "materialTotal"}.
+    A change of an unreadable kind is never material. It goes to "unreadable" and the job reports it itself.
     """
-    material, kept, ignored = [], [], 0
+    material, unreadable, kept, ignored = [], [], [], 0
     for change in changes:
+        if change["kind"] in UNREADABLE_KINDS:
+            unreadable.append(change)
+            continue
         if not is_material(change):
             ignored += 1
             continue
@@ -54,6 +60,7 @@ def gate(changes, waivers, now):
     kept.sort(key=lambda item: triage_key(item["change"]))
     return {
         "material": material[:CAP],
+        "unreadable": sorted(unreadable, key=lambda c: (c["target"], c["package"], c["id"])),
         "keptQuiet": kept,
         "leftOut": max(0, len(material) - CAP),
         "ignored": ignored,

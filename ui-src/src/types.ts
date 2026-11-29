@@ -78,6 +78,7 @@ export interface ChangesDoc {
   readonly changes: readonly Change[];
   readonly material?: readonly string[];
   readonly keptQuiet?: readonly KeptQuiet[];
+  readonly unreadable?: readonly string[];
 }
 
 export interface BriefEntry {
@@ -131,7 +132,20 @@ export interface Brief {
   readonly firstLook?: readonly FirstLookPart[];
   readonly keptQuiet?: readonly KeptQuiet[];
   readonly leftOut?: number;
+  readonly unreadable?: readonly UnreadableItem[];
   readonly notes?: readonly string[];
+}
+
+// A target or package that could not be read. The job reports it with no model call. Requirement 7.7.
+export interface UnreadableItem {
+  readonly changeId: string;
+  readonly target: string;
+  readonly label: string;
+  readonly package: string;
+  readonly kind: string;
+  readonly reason: string;
+  readonly reasonKind?: string | null;
+  readonly at: string;
 }
 
 export interface NightLogEntry {

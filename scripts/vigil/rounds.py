@@ -307,6 +307,7 @@ def run_round(env, config, decision, repos, cap_lines, history):
     for note in notes:
         log.append(line(env, "info", note))
     unread_signals = sum(1 for c in changes if c["kind"] == "signal-unavailable")
+    unreadable = brief_template.unreadable_items(gated["unreadable"], {t["id"]: t["label"] for t in targets})
     counts = {
         "targets": len(targets),
         "packages": sum(len(t["packages"]) for t in targets),
@@ -318,6 +319,7 @@ def run_round(env, config, decision, repos, cap_lines, history):
         "leftOut": gated["leftOut"],
         "notMaterial": gated["ignored"],
         "unreadSignals": unread_signals,
+        "unreadable": len(gated["unreadable"]),
     }
     wakes = bool(gated["material"])
     log.append(
@@ -339,6 +341,7 @@ def run_round(env, config, decision, repos, cap_lines, history):
         "keptQuiet": gated["keptQuiet"],
         "leftOut": gated["leftOut"],
         "notMaterial": gated["ignored"],
+        "unreadable": [c["id"] for c in gated["unreadable"]],
     }
     if wakes:
         files["judge-input.json"] = {
@@ -352,11 +355,12 @@ def run_round(env, config, decision, repos, cap_lines, history):
             "leftOut": gated["leftOut"],
             "evidence": {"folder": "evidence/" + round_id, "files": sorted(scan_files)},
             "firstLook": first_look_parts,
+            "unreadable": unreadable,
         }
     elif first_look_parts:
-        files["brief.json"] = brief_template.first_look_brief(night, round_id, info, counts, first_look_parts, compared_labels, gated["keptQuiet"], gated["leftOut"])
+        files["brief.json"] = brief_template.first_look_brief(night, round_id, info, counts, first_look_parts, compared_labels, gated["keptQuiet"], gated["leftOut"], unreadable)
     else:
-        files["brief.json"] = brief_template.quiet_brief(night, round_id, info, counts, baseline_nights[-1] if baseline_nights else None, gated["keptQuiet"], gated["leftOut"])
+        files["brief.json"] = brief_template.quiet_brief(night, round_id, info, counts, baseline_nights[-1] if baseline_nights else None, gated["keptQuiet"], gated["leftOut"], unreadable)
     files["nightlog.json"] = log
     stage.write_batch(paths.staging, round_id, files, iso(ended))
     ok = stage.wait_promoted(paths.snapshots, round_id, WRITER_WAIT_SECONDS, env.clock, env.sleep)

@@ -207,7 +207,6 @@ class GateTest(unittest.TestCase):
             self.change("publisher-change"),
             self.change("new-package"),
             self.change("removed-package"),
-            self.change("target-unavailable", package="*"),
         ]
         quiet = [
             self.change("version-changed", targetKind="repository"),
@@ -216,11 +215,28 @@ class GateTest(unittest.TestCase):
             self.change("advisory-added", severity="Low", targetKind="repository"),
             self.change("new-package", targetKind="repository"),
             self.change("publisher-change", targetKind="repository"),
+            self.change("target-unavailable", package="*"),
+            self.change("package-unavailable"),
         ]
         for change in material:
             self.assertTrue(gate.is_material(change), change["kind"])
         for change in quiet:
             self.assertFalse(gate.is_material(change), change["kind"])
+
+    def test_property_no_unreadable_change_is_ever_sent_to_the_judge(self):
+        # Requirement 7.7. 1000 runs: whatever the mix and the waivers, the Judge's list holds no unreadable kind.
+        r = gen.rng(707)
+        kinds = ["state-changed", "maintainer-change", "advisory-added", "version-changed", "new-package", "removed-package", "publisher-change", "target-unavailable", "package-unavailable", "signal-unavailable"]
+        for run in range(1000):
+            changes = []
+            for i in range(r.randint(0, 12)):
+                kind = r.choice(kinds)
+                changes.append(self.change(kind, id="c%d-%d" % (run, i), package="*" if kind == "target-unavailable" else "p%d" % i, possessing=r.random() < 0.3, severity=r.choice([None, "High", "Low"]), targetKind=r.choice(["workspace", "repository"]), **{"from": r.choice(["Alive", "Dead"]), "to": r.choice(["Alive", "Dead"])}))
+            waivers = [{"id": "w", "package": "*", "target": "t", "kind": "target-unavailable", "reason": "x", "expiresAt": "2099-01-01T00:00:00Z"}] if r.random() < 0.3 else []
+            out = gate.gate(changes, waivers, NOW)
+            self.assertFalse([c for c in out["material"] if c["kind"] in gate.UNREADABLE_KINDS])
+            self.assertFalse([k for k in out["keptQuiet"] if k["change"]["kind"] in gate.UNREADABLE_KINDS])
+            self.assertEqual(sorted(c["id"] for c in out["unreadable"]), sorted(c["id"] for c in changes if c["kind"] in gate.UNREADABLE_KINDS))
 
     def test_the_gate_caps_at_25_in_triage_order_and_counts_the_rest(self):
         changes = [self.change("new-package", package="p%02d" % i, id="i%02d" % i) for i in range(30)]

@@ -134,12 +134,12 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
    - a High or Critical advisory was added
    - a package in the Workspace target changed version or publisher
    - a package in the Workspace target appeared or disappeared
-   - a package became unavailable after being available
 2. A Change SHALL NOT be a Material change when it is only a version change of a Repository target package with no signal change, no state change and no new advisory.
 3. THE gate SHALL be a pure function of the Changes and the Waivers and SHALL not call a model.
 4. WHEN a Material change has an active Waiver (Requirement 16), THE gate SHALL withhold it from the Judge and SHALL list it under "kept quiet" with the Waiver's reason and expiry.
 5. WHEN there is no Material change, THE job SHALL NOT wake the Judge and SHALL write the Brief itself, from a fixed template, with the Round's counts. The Brief SHALL be a "First look" Brief when at least one Target was a first-look Target (Requirement 9.6), and a "Quiet night" Brief otherwise (Requirement 9.7).
 6. THE gate SHALL cap the Material changes sent to the Judge at 25 per Round, ordered by Sexton's triage order, and SHALL say in the Brief how many were left out.
+7. A Target or package that could not be read SHALL NOT be a Material change. THE job SHALL report it itself, with the reason and the time, in the Brief and the Night log, with no model call. IF a Round has no other Material change, THEN THE Judge SHALL NOT be woken. IF it has, THEN THE Judge SHALL get only those. A Waiver SHALL never apply to something that could not be read.
 
 ### Requirement 8: The Judge (Tier 1)
 

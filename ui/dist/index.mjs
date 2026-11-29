@@ -736,6 +736,16 @@ function FirstLook({ parts, timeZone }) {
 		children: "Changes are reported from the next night."
 	})] });
 }
+// src/logic/unreadable.ts
+function unreadableAdvice(kind) {
+	switch (kind) {
+		case "timeout": return "Sexton did not finish within the time limit. The scan waits on the npm registry and the advisory service, and they were slow to answer. Press Run tonight's rounds now to try again.";
+		case "sexton": return "Sexton could not start. Check the Sexton command in Settings, then press Run tonight's rounds now.";
+		case "time-limit": return "The round ran out of time before this target. Press Run tonight's rounds now to try again.";
+		case "scan": return "Sexton could not scan it. Check that the address is right and the repository is public.";
+		default: return "Press Run tonight's rounds now to try again.";
+	}
+}
 // src/components/brief-section.tsx
 function roundLabel(r) {
 	if (!r.brief) return r.status === "failed" ? "failed" : "no brief";
@@ -829,6 +839,44 @@ function BriefBody({ brief, timeZone }) {
 			parts: brief.firstLook,
 			timeZone
 		}) : null,
+		brief.unreadable && brief.unreadable.length ? /* @__PURE__ */ jsxs("div", {
+			className: "sv-group",
+			children: [
+				/* @__PURE__ */ jsxs("h3", {
+					className: "sv-group-head",
+					children: ["Could not be read tonight ", /* @__PURE__ */ jsx("span", {
+						className: "sv-count",
+						children: brief.unreadable.length
+					})]
+				}),
+				/* @__PURE__ */ jsx("p", {
+					className: "sv-note",
+					children: "No model was asked about these. There was nothing to judge."
+				}),
+				/* @__PURE__ */ jsx("ul", {
+					className: "sv-list",
+					children: brief.unreadable.map((u) => /* @__PURE__ */ jsxs("li", { children: [
+						/* @__PURE__ */ jsx("strong", { children: /* @__PURE__ */ jsx(OutsideText, {
+							value: u.package === "*" ? u.label : `${u.package} in ${u.label}`,
+							max: 300
+						}) }),
+						" ",
+						"could not be read at ",
+						/* @__PURE__ */ jsx("time", {
+							dateTime: u.at,
+							children: formatTime(u.at, timeZone)
+						}),
+						". Reason: ",
+						/* @__PURE__ */ jsx(OutsideText, {
+							value: u.reason,
+							max: 200
+						}),
+						". ",
+						unreadableAdvice(u.reasonKind)
+					] }, u.changeId))
+				})
+			]
+		}) : null,
 		groups.map((g) => /* @__PURE__ */ jsxs("div", {
 			className: "sv-group",
 			children: [/* @__PURE__ */ jsxs("h3", {
@@ -911,6 +959,7 @@ function BriefBody({ brief, timeZone }) {
 // src/components/changes-section.tsx
 function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone = "UTC" }) {
 	const material = new Set(doc.material ?? []);
+	const unreadable = new Set(doc.unreadable ?? []);
 	const quiet = new Map((doc.keptQuiet ?? []).map((k) => [k.change.id, k.waiver.expiresAt]));
 	const label = (id) => targets.find((t) => t.id === id)?.label ?? id;
 	return /* @__PURE__ */ jsxs("section", {
@@ -1001,7 +1050,7 @@ function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone =
 								max: 80
 							}) : "none proposed"
 						}),
-						/* @__PURE__ */ jsx("td", { children: material.has(c.id) ? "Yes, material" : quiet.has(c.id) ? `No, kept quiet by you until ${formatDate(quiet.get(c.id), timeZone)}` : "No, not material" })
+						/* @__PURE__ */ jsx("td", { children: material.has(c.id) ? "Yes, material" : unreadable.has(c.id) ? "No, it could not be read, so there is nothing to judge" : quiet.has(c.id) ? `No, kept quiet by you until ${formatDate(quiet.get(c.id), timeZone)}` : "No, not material" })
 					] }, c.id)) })]
 				})
 			})
@@ -1595,16 +1644,6 @@ function WorkspacePanel({ target }) {
 			})]
 		})]
 	});
-}
-// src/logic/unreadable.ts
-function unreadableAdvice(kind) {
-	switch (kind) {
-		case "timeout": return "Sexton did not finish within the time limit. The scan waits on the npm registry and the advisory service, and they were slow to answer. Press Run tonight's rounds now to try again.";
-		case "sexton": return "Sexton could not start. Check the Sexton command in Settings, then press Run tonight's rounds now.";
-		case "time-limit": return "The round ran out of time before this target. Press Run tonight's rounds now to try again.";
-		case "scan": return "Sexton could not scan it. Check that the address is right and the repository is public.";
-		default: return "Press Run tonight's rounds now to try again.";
-	}
 }
 // src/components/graves-section.tsx
 function GravesSection({ targets, changes, demo, timeZone, olderShown = false }) {

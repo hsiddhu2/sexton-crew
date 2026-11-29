@@ -223,12 +223,35 @@ class Failures(Setup):
         brief = jload(os.path.join(self.data, "snapshots", "brief-2026-11-27-1.json"))
         self.assertIn("could not be read", brief["summary"])
 
-    def test_p7_an_unavailable_target_after_a_good_night_is_a_material_change_and_not_a_quiet_night(self):
+    def test_p7_an_unavailable_target_after_a_good_night_is_reported_with_no_judge_and_never_as_all_clear(self):
         set_config(self.data, repositories=[REPO])
         self.run_at(NIGHT1)
         self.sexton.repos[REPO] = None
         out = self.run_at(NIGHT2)
-        self.assertEqual((out["status"], out["material"], out["woke"]), ("partial", 1, True))
+        self.assertEqual((out["status"], out["material"], out["woke"]), ("partial", 0, False))
+        self.assertEqual(self.wake.infos, [])
+        brief = jload(os.path.join(self.data, "snapshots", "brief-2026-11-28-1.json"))
+        self.assertEqual(brief["kind"], "quiet")
+        self.assertNotIn("The graves are as you left them", brief["summary"])
+        self.assertIn("hsiddhu2/sexton-demo could not be read tonight", brief["summary"])
+        (item,) = brief["unreadable"]
+        self.assertEqual((item["label"], item["package"], item["kind"]), ("hsiddhu2/sexton-demo", "*", "target-unavailable"))
+        self.assertTrue(item["at"])
+        changes = jload(os.path.join(self.data, "snapshots", "changes-2026-11-28-1.json"))
+        self.assertEqual((changes["material"], len(changes["unreadable"])), ([], 1))
+
+    def test_a_round_with_a_real_change_and_an_unreadable_target_sends_only_the_real_change(self):
+        other = "https://github.com/example-owner/second"
+        self.sexton.repos[other] = [sexton_package("alpha", "1.0.0")]
+        set_config(self.data, repositories=[REPO, other])
+        self.run_at(NIGHT1)
+        self.sexton.repos[REPO] = None
+        self.sexton.overrides["alpha"] = {"state": "Dead"}
+        out = self.run_at(NIGHT2)
+        self.assertTrue(out["woke"])
+        judge_input = jload(os.path.join(self.data, "evidence", "2026-11-28-1", "judge-input.json"))
+        self.assertEqual([(c["target"], c["kind"]) for c in judge_input["changes"]], [("repo-example-owner-second", "state-changed")])
+        self.assertEqual([(u["label"], u["kind"]) for u in judge_input["unreadable"]], [("hsiddhu2/sexton-demo", "target-unavailable")])
 
     def test_the_writer_not_running_leaves_the_files_and_starts_no_second_round(self):
         set_config(self.data, repositories=[REPO])

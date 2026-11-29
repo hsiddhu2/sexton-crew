@@ -425,6 +425,7 @@
     ],
     "summary": "Two alarms for keyv. Version 6.0.0 added an install script that 5.6.0 did not have, so installing it runs code. Both rest on the newInstallScript signal, recorded at 09:35 UTC on 4 August 2026.",
     "firstLook": [],
+    "unreadable": [],
     "keptQuiet": [],
     "leftOut": 0,
     "notes": [],

@@ -144,6 +144,11 @@ Every task names the requirements it implements and its tier. Property tests car
   - Tests: a scan that times out is stored with the kind `timeout`. The page names the repository and gives the timeout advice.
   - _Requirements: 14.6_
 
+- [x] 28. No Judge for what could not be read (Tier 1)
+  - `gate` keeps unreadable Changes out of `material` and `keptQuiet`. The job reports them as `unreadable` items in the template Brief, the judge input and the Night log. The Writer checks the list and keeps it beside the Judge's entries. The page shows "Could not be read tonight" with the reason, the time and the advice.
+  - Tests: P19 in 1000 runs. P7 now expects a partial Round with no wake and no all-clear line. A Round with a real change and an unreadable target sends only the real change. The Writer keeps a good list and drops a bad one with a note. The page shows the report and no Judge entry.
+  - _Requirements: 7.7_
+
 ## Proof on Kiro Crew 0.13.1
 
 ### First runs (28 Nov 2026)
