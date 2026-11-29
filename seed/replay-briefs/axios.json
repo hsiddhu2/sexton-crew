@@ -1,5 +1,14 @@
 {
   "night": "2026-03-31",
-  "entries": [],
-  "summary": "The recorded history of axios 1.14.1 holds its state and Sexton's reason but no signal values, so no entry can cite proof."
+  "entries": [
+    {
+      "changeId": "4441a964e135254cc323562e83ad90be6fbaae0596612f7af04f15348bd2e2c1",
+      "verdict": "alarm",
+      "reason": "Sexton's recorded history scores axios 1.14.1 Possessed for a provenance regression: 1.14.1 has no provenance, and 1.14.0 had it. No one can trace who built 1.14.1.",
+      "signal": "recordedHistory",
+      "sourceUrl": "https://registry.npmjs.org/axios",
+      "fetchedAt": "2026-03-31T00:21:58.168Z"
+    }
+  ],
+  "summary": "One alarm for axios. At 00:21 UTC on 31 March 2026, Sexton's recorded history scores 1.14.1 Possessed, because 1.14.1 has no provenance and 1.14.0 had it."
 }

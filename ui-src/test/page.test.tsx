@@ -5,6 +5,7 @@ import { VigilPage } from "../src/components/vigil-page";
 import { demoState, fakeTransport, seedJson, CONFIG } from "./fixtures";
 import type { ReplayRun, StateDoc } from "../src/types";
 import replayRun from "./replay-run-keyv.json";
+import axiosRun from "./replay-run-axios.json";
 
 const seedRun = () => replayRun as unknown as ReplayRun;
 
@@ -161,6 +162,23 @@ describe("the page in Demo mode (Requirements 2, 10.2)", () => {
     expect(await within(view).findByText("The Judge was asked. The rounds job wakes it.")).toBeTruthy();
     expect(calls.filter((c) => c.path.endsWith("/judge"))).toHaveLength(1);
     for (const c of calls) expect(c.path.startsWith("/apps/sexton-vigil/api/")).toBe(true);
+  });
+});
+
+describe("the axios replay", () => {
+  it("is judged: one alarm on the recorded history, and the removal shown as a plain fact", async () => {
+    const run = axiosRun as unknown as ReplayRun;
+    await renderWith(demoState(), { "POST /apps/sexton-vigil/api/replay/axios/run": run });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Replay this night: axios" }));
+    });
+    const view = await screen.findByRole("article", { name: /run through the real pipeline/ });
+    expect(within(view).getAllByText("Yes, material")).toHaveLength(1);
+    expect(within(view).getAllByText(/^Proof:/)).toHaveLength(1);
+    expect(within(view).getByText("recordedHistory")).toBeTruthy();
+    expect(within(view).queryByText(/not judged/i)).toBeNull();
+    expect(within(view).getByText(/npm removes 1\.14\.1/)).toBeTruthy();
+    expect(within(view).getByText(/should still be treated as compromised/)).toBeTruthy();
   });
 });
 

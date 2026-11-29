@@ -246,8 +246,18 @@ export interface ReplayRun {
   readonly firstBadAt: string;
   readonly advisoryAt: string | null;
   readonly gapMinutes: number | null;
+  readonly afterwards?: readonly ReplayLater[];
   readonly brief: Brief & { readonly notes?: readonly string[] };
   readonly judge: ReplayJudge;
+}
+
+// A recorded timeline segment after the bad one, with the words of the matching recorded step. Requirement 12.11.
+export interface ReplayLater {
+  readonly at: string;
+  readonly version: string;
+  readonly state: string;
+  readonly happened: string;
+  readonly shows: string;
 }
 
 // What the Brief checks said about a false Brief. It is never stored and never shown as a Brief. Requirement 8.10.

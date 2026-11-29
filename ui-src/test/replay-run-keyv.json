@@ -24,7 +24,18 @@
           {
             "name": "keyv",
             "reason": "no rule matched",
-            "signals": {},
+            "signals": {
+              "recordedHistory": {
+                "available": true,
+                "fetchedAt": "2026-08-04T08:35:00.763Z",
+                "source": "https://registry.npmjs.org/keyv",
+                "value": {
+                  "reason": "no rule matched",
+                  "state": "Alive",
+                  "version": "5.6.0"
+                }
+              }
+            },
             "state": "Alive",
             "version": "5.6.0",
             "versionSource": "recorded"
@@ -150,6 +161,16 @@
                   "status": "same"
                 }
               },
+              "recordedHistory": {
+                "available": true,
+                "fetchedAt": "2026-08-04T09:35:00.763Z",
+                "source": "https://registry.npmjs.org/keyv",
+                "value": {
+                  "reason": "install script added in 6.0.0",
+                  "state": "Possessed",
+                  "version": "6.0.0"
+                }
+              },
               "transitiveReach": {
                 "available": false,
                 "fetchedAt": "2026-08-04T09:35:00.763Z",
@@ -257,6 +278,17 @@
               "version": "6.0.0"
             }
           ]
+        },
+        {
+          "available": true,
+          "fetchedAt": "2026-08-04T09:35:00.763Z",
+          "name": "recordedHistory",
+          "source": "https://registry.npmjs.org/keyv",
+          "value": {
+            "reason": "install script added in 6.0.0",
+            "state": "Possessed",
+            "version": "6.0.0"
+          }
         }
       ],
       "state": "Possessed",
@@ -314,6 +346,17 @@
             "predicateType": null,
             "present": true
           }
+        },
+        {
+          "available": true,
+          "fetchedAt": "2026-08-04T09:35:00.763Z",
+          "name": "recordedHistory",
+          "source": "https://registry.npmjs.org/keyv",
+          "value": {
+            "reason": "install script added in 6.0.0",
+            "state": "Possessed",
+            "version": "6.0.0"
+          }
         }
       ],
       "state": "Possessed",
@@ -332,6 +375,7 @@
   ],
   "notMaterial": 1,
   "firstBadAt": "2026-08-04T09:35:00.763Z",
+  "afterwards": [],
   "advisoryAt": null,
   "gapMinutes": null,
   "brief": {

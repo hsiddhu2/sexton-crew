@@ -97,15 +97,22 @@ def reach_of(package):
     return 0
 
 
+# A replay's recorded timeline segment. Only a replay builds it. A live scan never carries it (Requirement 12.11).
+RECORDED_SIGNAL = "recordedHistory"
+
+
 def package_from_sexton(raw, version_source, extra=None):
     """Build a Snapshot package from one entry of Sexton's report.packages. Signals keep their source and time."""
+    signals = raw.get("signals", {})
+    if isinstance(signals, dict) and RECORDED_SIGNAL in signals:
+        signals = {k: v for k, v in signals.items() if k != RECORDED_SIGNAL}
     package = {
         "name": raw["name"],
         "version": raw["installedVersion"],
         "versionSource": version_source,
         "state": raw["state"],
         "reason": raw.get("stateReason", ""),
-        "signals": raw.get("signals", {}),
+        "signals": signals,
     }
     if extra:
         package.update(extra)

@@ -212,11 +212,13 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 3. THE Replay view SHALL show each Step's title, what happened and what Sexton shows, and SHALL open at Step 1 and move only on a press.
 4. EVERY Replay screen SHALL say "Recorded registry history. Reconstructed from public reports. Not a live scan." once, and the story view SHALL list the replay's sources as links.
 5. THE Replay view SHALL make no network call and no model call, except the action of 12.9.
-6. FOR EACH Replay, THE app SHALL build the Snapshot before the bad release and the Snapshot after it from the replay file's recorded timeline and report only. A package's signals SHALL be the report's signals only when the report describes that exact version at that exact time, and none otherwise.
+6. FOR EACH Replay, THE app SHALL build the Snapshot before the bad release and the Snapshot after it from the replay file's recorded timeline and report only. A package's signals SHALL be the report's signals only when the report describes that exact version at that exact time, and none otherwise. Each package SHALL also carry its recorded timeline segment as one signal, `recordedHistory`: the segment's version, State and Sexton's reason, the segment's time, and as source the registry address listed in the replay's sources.
 7. WHEN the owner presses "Replay this night", THE app SHALL feed the two Snapshots through the same diff and gate a Round uses, and SHALL check a stored Brief, written in advance in the Judge's format, with the same Brief checks the Writer applies to the Judge. THE page SHALL show the two Snapshots, the Changes, which ones are material and the Brief as the checks left it, and SHALL say that the Judge did not write the stored Brief.
 8. A Replay SHALL write only under `data/replay`. It SHALL NOT write the Evidence, Snapshot or config folders.
 9. THE action "Run it with the Judge" SHALL say before it runs that it wakes the Judge once, SHALL need a second press, and SHALL wake the Judge once for that replay run. THE Writer SHALL check the Judge's Brief with the same Brief checks.
 10. WHEN the replay file holds both the time of the first bad signal and the publication time of an advisory, THE page SHALL show the minutes between them, computed in code. Otherwise it SHALL show no number.
+11. THE Brief checks SHALL accept `recordedHistory` as proof only on the replay path. A real Round SHALL refuse an entry that cites it, and a live scan SHALL never carry it into the Evidence.
+12. WHEN the recorded timeline holds segments after the bad one, THE replay view SHALL show each as a plain fact: its time in UTC and the words of the matching recorded step.
 
 ### Requirement 13: A Round the machine missed (Tier 1)
 

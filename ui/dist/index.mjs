@@ -1889,6 +1889,28 @@ function ReplayRunView({ run: first, api, timeZone, onClose }) {
 					] }, c.id)) })]
 				})
 			}),
+			run.afterwards && run.afterwards.length ? /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsx("h4", {
+				className: "sv-h3",
+				children: "What the recorded history shows next"
+			}), run.afterwards.map((a) => /* @__PURE__ */ jsxs("p", {
+				className: "sv-note",
+				children: [
+					/* @__PURE__ */ jsxs("time", {
+						dateTime: a.at,
+						children: [formatTime(a.at, "UTC"), " UTC"]
+					}),
+					": ",
+					/* @__PURE__ */ jsx(OutsideText, {
+						value: a.happened,
+						max: 500
+					}),
+					" ",
+					/* @__PURE__ */ jsx(OutsideText, {
+						value: a.shows,
+						max: 500
+					})
+				]
+			}, a.at))] }) : null,
 			/* @__PURE__ */ jsx("h4", {
 				className: "sv-h3",
 				children: "The Brief, after the Brief checks"

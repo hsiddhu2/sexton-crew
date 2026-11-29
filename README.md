@@ -39,7 +39,6 @@ You can keep a change quiet until a date, with a reason. The page lists what you
 - The Workspace scan covers servers started through `npx` or `npm exec`. Servers started any other way (`uvx`, `pipx`, `node` with a local file, `docker`, a URL) are listed as "not an npm package" and are not scanned.
 - Rounds need the Kiro Crew gateway to be running. Kiro Crew does not replay a run it missed. `kirocrew service install` keeps the gateway up. The app never runs it.
 - A repository scan that takes longer than 300 seconds is shown as unavailable for that night. The other targets are still scanned.
-- The axios replay holds no recorded signal for 1.14.1, so its change is shown as not judged.
 - Replays need `python3` on the PATH of the Kiro Crew gateway.
 
 ## Install

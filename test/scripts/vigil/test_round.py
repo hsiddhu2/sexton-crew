@@ -117,6 +117,22 @@ class MaterialChange(Setup):
         self.assertFalse(os.path.exists(os.path.join(self.data, "snapshots", "brief-2026-11-28-1.json")))
         self.assertTrue(os.path.exists(os.path.join(self.data, "runtime", "woke-2026-11-28-1.json")))
 
+    def test_a_real_scan_never_carries_recorded_history_into_the_evidence(self):
+        # Only a replay builds the recordedHistory signal. A scan that names one has it dropped before the Snapshot.
+        set_config(self.data, repositories=[REPO])
+        self.run_at(NIGHT1)
+        forged = {"value": {"state": "Dead"}, "source": "https://registry.npmjs.org/alpha", "fetchedAt": "2026-11-28T06:00:00Z", "available": True}
+        self.sexton.overrides["alpha"] = {"state": "Dead", "signals": dict(sexton_package("alpha", "1.0.0")["signals"], recordedHistory=forged)}
+        self.run_at(NIGHT2)
+        judge_input = jload(os.path.join(self.data, "evidence", "2026-11-28-1", "judge-input.json"))
+        names = [s["name"] for c in judge_input["changes"] for s in c["signals"]]
+        self.assertTrue(judge_input["changes"])
+        self.assertNotIn("recordedHistory", names)
+        snapshot = snap.decode(slurp(os.path.join(self.data, "snapshots", "snapshot-2026-11-28-1.json")))
+        for target in snapshot["targets"]:
+            for package in target.get("packages", []):
+                self.assertNotIn("recordedHistory", package["signals"])
+
     def test_a_waived_change_is_kept_quiet_and_does_not_wake(self):
         set_config(self.data, repositories=[REPO])
         self.run_at(NIGHT1)

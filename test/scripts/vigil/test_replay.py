@@ -25,19 +25,46 @@ class ReplayFromRecordedDataTest(unittest.TestCase):
             rec = record(slug)
             (name, timeline), = rec["timelines"].items()
             segments = timeline["segments"]
+            sources = [s["url"] for s in rec["replay"]["sources"]]
             before, after = replay.before_and_after(rec, slug)
             for shot in (before, after):
                 p = shot["targets"][0]["packages"][0]
-                self.assertIn((p["version"], p["state"], p["reason"], shot["round"]["startedAt"]), [(s["version"], s["state"], s["reason"], s["from"]) for s in segments])
+                seg = (p["version"], p["state"], p["reason"], shot["round"]["startedAt"])
+                self.assertIn(seg, [(s["version"], s["state"], s["reason"], s["from"]) for s in segments])
+                signals = dict(p["signals"])
+                recorded = signals.pop("recordedHistory")
+                self.assertEqual((recorded["value"]["version"], recorded["value"]["state"], recorded["value"]["reason"], recorded["fetchedAt"]), seg)
+                self.assertIn(recorded["source"], sources)
                 report = {r["name"]: r for r in rec["report"]["packages"]}
-                self.assertIn(p["signals"], ({}, report.get(name, {}).get("signals")), "signals are the report's own or none")
+                self.assertIn(signals, ({}, report.get(name, {}).get("signals")), "signals are the report's own or none")
                 self.assertEqual(p["versionSource"], "recorded")
 
-    def test_keyv_after_carries_the_recorded_signals_and_axios_has_none_to_cite(self):
+    def test_keyv_after_carries_the_recorded_signals_and_axios_the_recorded_segment(self):
         _, keyv_after = replay.before_and_after(record("keyv"), "keyv")
         self.assertTrue(keyv_after["targets"][0]["packages"][0]["signals"]["newInstallScript"]["available"])
         _, axios_after = replay.before_and_after(record("axios"), "axios")
-        self.assertEqual(axios_after["targets"][0]["packages"][0]["signals"], {})
+        self.assertEqual(list(axios_after["targets"][0]["packages"][0]["signals"]), ["recordedHistory"])
+
+    def test_axios_sends_the_state_change_to_the_judge_with_the_recorded_reason_and_time(self):
+        out = replay.run(record("axios"), "axios")
+        self.assertEqual(sorted((c["kind"], c["from"], c["to"]) for c in out["changes"]), [("state-changed", "Alive", "Possessed"), ("version-changed", "1.14.0", "1.14.1")])
+        (sent,) = out["judgeInput"]["changes"]
+        self.assertEqual(sent["kind"], "state-changed")
+        (proof,) = sent["signals"]
+        self.assertEqual((proof["name"], proof["source"], proof["fetchedAt"], proof["available"]), ("recordedHistory", "https://registry.npmjs.org/axios", "2026-03-31T00:21:58.168Z", True))
+        self.assertEqual(proof["value"]["reason"], "provenance regression: 1.14.1 has no provenance, 1.14.0 had it")
+
+    def test_axios_shows_what_the_history_did_after_the_bad_release(self):
+        (later,) = replay.run(record("axios"), "axios")["afterwards"]
+        self.assertEqual((later["at"], later["version"], later["state"]), ("2026-03-31T03:29:00.000Z", "1.14.0", "Alive"))
+        self.assertIn("npm removes 1.14.1", later["happened"])
+        self.assertEqual(replay.run(record("keyv"), "keyv")["afterwards"], [])
+
+    def test_a_replay_with_no_registry_source_is_refused(self):
+        rec = record("axios")
+        rec["replay"]["sources"] = [s for s in rec["replay"]["sources"] if "registry.npmjs.org" not in s["url"]]
+        with self.assertRaises(replay.ReplayError):
+            replay.run(rec, "axios")
 
     def test_no_time_number_without_an_advisory_time_in_the_data(self):
         for slug in replay.SLUGS:
@@ -65,7 +92,7 @@ class ReplayFromRecordedDataTest(unittest.TestCase):
             rec = {
                 "timelines": {"pkg": {"segments": segs}},
                 "report": {"generatedAt": segs[pick]["from"], "packages": [{"name": "pkg", "installedVersion": segs[pick]["version"], "signals": gen_signals(r)}]},
-                "replay": {"title": "t"},
+                "replay": {"title": "t", "sources": [{"label": "npm registry: pkg", "url": "https://registry.npmjs.org/pkg"}]},
             }
             out = replay.run(rec, "keyv")
             self.assertEqual(out["changes"], diff.diff(out["before"], out["after"]))

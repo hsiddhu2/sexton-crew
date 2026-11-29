@@ -124,6 +124,11 @@ Every task names the requirements it implements and its tier. Property tests car
   - Acceptance on a real gateway: one real Brief names a safe version.
   - _Requirements: 9.8_
 
+- [x] 24. The axios replay is judged (Tier 1)
+  - `replay.py` adds each Snapshot's recorded segment as the signal `recordedHistory`. `diff` lists it for a State change and a version change. `package_from_sexton` drops it from a live scan. The Writer accepts it only on the replay path. The stored axios Brief cites it. The replay view shows what the history recorded after the bad release.
+  - Tests: the axios replay yields an alarm that cites the recorded reason and time, P17 for both replays, a real Round refusing `recordedHistory` and a live scan dropping it, the page test for the axios replay.
+  - _Requirements: 12.6, 12.11, 12.12_
+
 ## Proof on Kiro Crew 0.13.1
 
 ### First runs (28 Nov 2026)

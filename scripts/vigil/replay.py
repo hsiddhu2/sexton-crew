@@ -12,6 +12,9 @@ from . import snapshot as snap
 
 LABEL = "Recorded registry history"
 SLUGS = ("axios", "keyv")
+# The one signal a replay adds: the recorded timeline segment itself. Only a replay may cite it.
+RECORDED = snap.RECORDED_SIGNAL
+REGISTRY = "https://registry.npmjs.org/"
 
 
 class ReplayError(ValueError):
@@ -33,15 +36,36 @@ def _signals_for(record, name, segment):
     return {}
 
 
+def registry_source(record, name):
+    """The registry address of this package, as the replay's own sources list it."""
+    want = REGISTRY + name
+    for item in (record.get("replay") or {}).get("sources") or []:
+        if isinstance(item, dict) and item.get("url") == want:
+            return want
+    raise ReplayError("the replay lists no registry source for " + name)
+
+
+def segment_signal(segment, source):
+    """A recorded timeline segment as evidence: the version, the state, Sexton's reason and the time."""
+    return {
+        "value": {"version": segment["version"], "state": segment["state"], "reason": str(segment.get("reason", ""))[:300]},
+        "source": source,
+        "fetchedAt": segment["from"],
+        "available": True,
+    }
+
+
 def _snapshot(record, slug, name, segment, number):
     night = _time(segment["from"]).date().isoformat()
+    signals = dict(_signals_for(record, name, segment))
+    signals[RECORDED] = segment_signal(segment, registry_source(record, name))
     package = {
         "name": name,
         "version": segment["version"],
         "versionSource": "recorded",
         "state": segment["state"],
         "reason": segment.get("reason", ""),
-        "signals": _signals_for(record, name, segment),
+        "signals": signals,
     }
     return snap.validate(
         {
@@ -53,8 +77,7 @@ def _snapshot(record, slug, name, segment, number):
     )
 
 
-def before_and_after(record, slug):
-    """The Snapshot of the last good segment and of the first segment that is worse. Raises ReplayError if there is none."""
+def _segments(record):
     timelines = record.get("timelines")
     if not isinstance(timelines, dict) or len(timelines) != 1:
         raise ReplayError("the replay holds no single package timeline")
@@ -65,10 +88,35 @@ def before_and_after(record, slug):
             raise ReplayError("a timeline segment has no state, version or time")
     if not segments:
         raise ReplayError("the timeline is empty")
+    return name, segments
+
+
+def _worse_index(segments):
     first = segments[0]
-    worse = next((s for s in segments[1:] if snap.STATE_RANK[s["state"]] < snap.STATE_RANK[first["state"]]), None)
-    if worse is None:
+    return next((i for i, s in enumerate(segments) if i > 0 and snap.STATE_RANK[s["state"]] < snap.STATE_RANK[first["state"]]), None)
+
+
+def afterwards(record):
+    """What the recorded history shows after the bad segment, with the words of the matching recorded step."""
+    _, segments = _segments(record)
+    worse = _worse_index(segments)
+    steps = (record.get("replay") or {}).get("steps") or []
+    out = []
+    for i in range(worse + 1 if worse is not None else len(segments), len(segments)):
+        seg = segments[i]
+        step = steps[i] if i < len(steps) and isinstance(steps[i], dict) else {}
+        out.append({"at": seg["from"], "version": seg["version"], "state": seg["state"], "happened": str(step.get("happened", ""))[:500], "shows": str(step.get("shows", ""))[:500]})
+    return out
+
+
+def before_and_after(record, slug):
+    """The Snapshot of the last good segment and of the first segment that is worse. Raises ReplayError if there is none."""
+    name, segments = _segments(record)
+    first = segments[0]
+    index = _worse_index(segments)
+    if index is None:
         raise ReplayError("the timeline never gets worse, so there is no attack to replay")
+    worse = segments[index]
     before = _snapshot(record, slug, name, first, 1)
     after_number = 2 if _time(worse["from"]).date() == _time(first["from"]).date() else 1
     after = _snapshot(record, slug, name, worse, after_number)
@@ -136,4 +184,5 @@ def run(record, slug):
         "firstBadAt": after["round"]["startedAt"],
         "advisoryAt": (lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ") if t else None)(advisory_time(record)),
         "gapMinutes": gap_minutes(record, after),
+        "afterwards": afterwards(record),
     }

@@ -141,6 +141,16 @@ export function ReplayRunView({ run: first, api, timeZone, onClose }: { readonly
           </tbody>
         </table>
       </div>
+      {run.afterwards && run.afterwards.length ? (
+        <>
+          <h4 className="sv-h3">What the recorded history shows next</h4>
+          {run.afterwards.map((a) => (
+            <p key={a.at} className="sv-note">
+              <time dateTime={a.at}>{formatTime(a.at, "UTC")} UTC</time>: <OutsideText value={a.happened} max={500} /> <OutsideText value={a.shows} max={500} />
+            </p>
+          ))}
+        </>
+      ) : null}
       <h4 className="sv-h3">The Brief, after the Brief checks</h4>
       <CheckedBrief brief={run.brief} run={run} timeZone={timeZone} note={STORED_NOTE} />
       <h4 className="sv-h3">Run it with the Judge</h4>

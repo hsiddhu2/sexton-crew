@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { handle, makeContext, replayIntake, replayRun, replayStatus } from "../../backend/server.mjs";
+import { buildBrief, entryProblems, handle, makeContext, replayIntake, replayRun, replayStatus } from "../../backend/server.mjs";
 import { rng, pick, tmpData, walkFiles } from "./helpers.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -60,14 +60,30 @@ test("keyv: the real diff finds the install script and the Brief checks pass bot
   fs.rmSync(data, { recursive: true, force: true });
 });
 
-test("axios: with no recorded signal for 1.14.1 the Brief checks show the change as not judged", async () => {
+test("axios: the recorded timeline segment is the proof, and the Brief checks pass one alarm with its reason and time", async () => {
   const data = tmpData();
   const { doc } = await replayRun(ctxFor(data), "axios");
   assert.deepEqual(doc.changes.map((c) => [c.kind, c.from, c.to]).sort(), [["state-changed", "Alive", "Possessed"], ["version-changed", "1.14.0", "1.14.1"]]);
-  assert.deepEqual(doc.brief.entries.map((e) => e.verdict), ["not-judged"]);
-  assert.match(doc.brief.entries[0].reason, /no readable signal/);
+  assert.deepEqual(doc.material, [doc.changes.find((c) => c.kind === "state-changed").id], "the gate sends the state change");
+  assert.deepEqual(doc.brief.entries.map((e) => [e.kind, e.verdict, e.signal, e.sourceUrl, e.fetchedAt]), [["state-changed", "alarm", "recordedHistory", "https://registry.npmjs.org/axios", "2026-03-31T00:21:58.168Z"]]);
+  assert.match(doc.brief.entries[0].reason, /provenance regression: 1\.14\.1 has no provenance, and 1\.14\.0 had it/);
+  assert.deepEqual(doc.brief.notes, []);
   assert.equal(doc.gapMinutes, null);
+  assert.deepEqual(doc.afterwards.map((a) => [a.at, a.version, a.state]), [["2026-03-31T03:29:00.000Z", "1.14.0", "Alive"]]);
+  assert.match(doc.afterwards[0].shows, /should still be treated as compromised/);
   fs.rmSync(data, { recursive: true, force: true });
+});
+
+test("a real Round never accepts recorded history as proof, even when the change carries it", () => {
+  const change = { id: "c".repeat(64), target: "t", package: "axios", kind: "state-changed", from: "Alive", to: "Possessed", signals: [{ name: "recordedHistory", source: "https://registry.npmjs.org/axios", fetchedAt: "2026-03-31T00:21:58.168Z", available: true }] };
+  const entry = { changeId: change.id, verdict: "alarm", reason: "r", signal: "recordedHistory", sourceUrl: "https://registry.npmjs.org/axios", fetchedAt: "2026-03-31T00:21:58.168Z" };
+  const byId = new Map([[change.id, change]]);
+  assert.deepEqual(entryProblems(entry, byId, new Map()), ["An entry cited recorded history, which only a replay may cite."]);
+  assert.deepEqual(entryProblems(entry, byId, new Map(), { recorded: true }), []);
+  const judgeInput = { night: "2026-03-31", roundId: "2026-03-31-1", round: { status: "complete" }, changes: [change] };
+  const real = buildBrief({ judgeInput, candidate: { night: "2026-03-31", entries: [entry] }, now: 0, writtenBy: "judge" });
+  assert.equal(real.entries[0].verdict, "not-judged");
+  assert.equal(real.writtenBy, "writer");
 });
 
 test("the replay's changes equal what the diff returns for its two snapshots", async () => {
@@ -155,11 +171,13 @@ test("asking the Judge writes one marker in runtime, and a second ask is refused
   fs.rmSync(data, { recursive: true, force: true });
 });
 
-test("the page's replay fixture is what the real pipeline gives", async () => {
+test("the page's replay fixtures are what the real pipeline gives", async () => {
   const data = tmpData();
-  const { doc } = await replayRun(ctxFor(data), "keyv");
-  const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, "ui-src", "test", "replay-run-keyv.json"), "utf8"));
-  const strip = (d) => ({ ...d, runId: "", ranAt: "", brief: { ...d.brief, writtenAt: "" }, judge: undefined });
-  assert.deepEqual(strip(JSON.parse(JSON.stringify(doc))), strip(fixture));
+  for (const slug of ["axios", "keyv"]) {
+    const { doc } = await replayRun(ctxFor(data), slug);
+    const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, "ui-src", "test", `replay-run-${slug}.json`), "utf8"));
+    const strip = (d) => ({ ...d, runId: "", ranAt: "", brief: { ...d.brief, writtenAt: "" }, judge: undefined });
+    assert.deepEqual(strip(JSON.parse(JSON.stringify(doc))), strip(fixture), slug);
+  }
   fs.rmSync(data, { recursive: true, force: true });
 });

@@ -434,14 +434,14 @@ function firstLookOf(judgeInput, notes) {
   return [];
 }
 
-export function buildBrief({ judgeInput, candidate, now, writtenBy, reason }) {
+export function buildBrief({ judgeInput, candidate, now, writtenBy, reason, recorded = false }) {
   const changes = judgeInput.changes;
   const byId = new Map(changes.map((change) => [change.id, change]));
   const notes = [];
   const accepted = new Map();
   if (candidate && typeof candidate === "object" && Array.isArray(candidate.entries)) {
     for (const raw of candidate.entries.slice(0, 200)) {
-      const problem = entryProblem(raw, byId, accepted);
+      const problem = entryProblem(raw, byId, accepted, { recorded });
       if (problem) {
         notes.push(problem);
         continue;
@@ -490,8 +490,12 @@ export function buildBrief({ judgeInput, candidate, now, writtenBy, reason }) {
   };
 }
 
+// The signal a replay builds from a recorded timeline segment. Only the replay path may accept it (Requirement 12.11).
+export const RECORDED_SIGNAL = "recordedHistory";
+
 // Every check an entry fails, in order. The intake stores an entry only when this list is empty.
-export function entryProblems(raw, byId, accepted) {
+// `recorded` is true only on the replay path. A real Round never accepts recorded history as proof.
+export function entryProblems(raw, byId, accepted, { recorded = false } = {}) {
   if (!raw || typeof raw !== "object") return ["An entry was not an object."];
   const out = [];
   const change = typeof raw.changeId === "string" ? byId.get(raw.changeId) : undefined;
@@ -504,6 +508,7 @@ export function entryProblems(raw, byId, accepted) {
     const signals = Array.isArray(change.signals) ? change.signals : [];
     const proven = signals.some((s) => s && s.available === true && s.name === raw.signal && s.source === raw.sourceUrl && s.fetchedAt === raw.fetchedAt);
     if (!proven) out.push("An entry proof did not match a readable signal of the evidence.");
+    else if (raw.signal === RECORDED_SIGNAL && !recorded) out.push("An entry cited recorded history, which only a replay may cite.");
   }
   if (raw.safeVersion !== undefined && raw.safeVersion !== null) {
     const known = change && change.remedy && typeof change.remedy.safeVersion === "string" ? change.remedy.safeVersion : null;
@@ -512,8 +517,8 @@ export function entryProblems(raw, byId, accepted) {
   return out;
 }
 
-function entryProblem(raw, byId, accepted) {
-  return entryProblems(raw, byId, accepted)[0] || null;
+function entryProblem(raw, byId, accepted, options) {
+  return entryProblems(raw, byId, accepted, options)[0] || null;
 }
 
 // ---------------------------------------------------------------- try to fool it (Requirement 8.10)
@@ -1175,7 +1180,7 @@ export const REPLAY_SLUGS = ["axios", "keyv"];
 export const REPLAY_LABEL = "Recorded registry history";
 export const REPLAY_RUN_ID = /^\d{10,16}-[0-9a-f]{6}$/;
 export const REPLAY_KEEP = 5;
-const REPLAY_NO_PROOF = "No entry carries proof. The recorded history holds no readable signal for this change, so no verdict can be checked.";
+const REPLAY_NO_PROOF = "The stored Brief gave no entry for this change that passed the checks.";
 
 // The one process the Writer starts: the replay script, with a fixed argument list, no shell and a short timeout.
 // It reads one seed file, imports only the pure diff and gate, and prints one JSON document.
@@ -1194,7 +1199,7 @@ function replayFolder(ctx, slug, runId) {
 
 async function replayBrief(ctx, slug, judgeInput) {
   const candidate = await readJson(ctx.fsp, path.join(ctx.seedDir, "replay-briefs", `${slug}.json`), null);
-  const brief = buildBrief({ judgeInput, candidate, now: ctx.now(), writtenBy: "stored", reason: REPLAY_NO_PROOF });
+  const brief = buildBrief({ judgeInput, candidate, now: ctx.now(), writtenBy: "stored", reason: REPLAY_NO_PROOF, recorded: true });
   return { ...brief, label: REPLAY_LABEL, stored: true };
 }
 
@@ -1212,7 +1217,7 @@ export async function replayRun(ctx, slug) {
   if (!result.ok || !out || out.error || !out.judgeInput || !Array.isArray(out.changes)) return { ok: false, status: 503, error: result.reason || "The replay could not run." };
   const runId = `${Math.floor(ctx.now())}-${crypto.randomBytes(3).toString("hex")}`;
   const brief = await replayBrief(ctx, slug, out.judgeInput);
-  const doc = { schema: 1, slug, runId, label: REPLAY_LABEL, title: out.title, ranAt: new Date(ctx.now()).toISOString(), before: out.before, after: out.after, changes: out.changes, material: out.material, notMaterial: out.notMaterial, firstBadAt: out.firstBadAt, advisoryAt: out.advisoryAt, gapMinutes: Number.isInteger(out.gapMinutes) ? out.gapMinutes : null, brief };
+  const doc = { schema: 1, slug, runId, label: REPLAY_LABEL, title: out.title, ranAt: new Date(ctx.now()).toISOString(), before: out.before, after: out.after, changes: out.changes, material: out.material, notMaterial: out.notMaterial, firstBadAt: out.firstBadAt, afterwards: Array.isArray(out.afterwards) ? out.afterwards.slice(0, 5) : [], advisoryAt: out.advisoryAt, gapMinutes: Number.isInteger(out.gapMinutes) ? out.gapMinutes : null, brief };
   const dir = replayFolder(ctx, slug, runId);
   await ctx.fsp.mkdir(dir, { recursive: true });
   await writeAtomic(ctx.fsp, path.join(dir, "judge-input.json"), JSON.stringify(out.judgeInput, null, 2) + "\n");
@@ -1288,7 +1293,7 @@ export async function replayIntake(ctx) {
       } else if (woke.failed) reason = "The Judge could not be started.";
       else if (ctx.now() - Date.parse(woke.wokenAt) >= JUDGE_TIMEOUT_MS) reason = "The Judge did not answer in 30 minutes.";
       else continue;
-      const brief = { ...buildBrief({ judgeInput, candidate, now: ctx.now(), writtenBy: candidate ? "judge" : "writer", reason: reason || REPLAY_NO_PROOF }), label: REPLAY_LABEL };
+      const brief = { ...buildBrief({ judgeInput, candidate, now: ctx.now(), writtenBy: candidate ? "judge" : "writer", reason: reason || "The Judge gave no usable entry for this change.", recorded: true }), label: REPLAY_LABEL };
       await writeAtomic(fsp, path.join(dir, "judged.json"), JSON.stringify(brief, null, 2) + "\n");
       if (stat) await fsp.rm(staged, { force: true });
       out[`${slug}/${runId}`] = candidate ? "checked" : "not judged";

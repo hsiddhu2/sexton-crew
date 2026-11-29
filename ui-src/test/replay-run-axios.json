@@ -1,0 +1,210 @@
+{
+  "schema": 1,
+  "slug": "axios",
+  "runId": "1795935600000-a1b2c3",
+  "label": "Recorded registry history",
+  "title": "Replay: axios npm compromise, 31 March 2026",
+  "ranAt": "2026-11-29T07:00:00.000Z",
+  "before": {
+    "night": "2026-03-30",
+    "round": {
+      "endedAt": "2026-03-30T23:21:58.168Z",
+      "id": "2026-03-30-1",
+      "startedAt": "2026-03-30T23:21:58.168Z",
+      "status": "complete",
+      "trigger": "replay"
+    },
+    "schema": 1,
+    "targets": [
+      {
+        "id": "replay-axios",
+        "kind": "repository",
+        "label": "axios, recorded registry history",
+        "packages": [
+          {
+            "name": "axios",
+            "reason": "no rule matched",
+            "signals": {
+              "recordedHistory": {
+                "available": true,
+                "fetchedAt": "2026-03-30T23:21:58.168Z",
+                "source": "https://registry.npmjs.org/axios",
+                "value": {
+                  "reason": "no rule matched",
+                  "state": "Alive",
+                  "version": "1.14.0"
+                }
+              }
+            },
+            "state": "Alive",
+            "version": "1.14.0",
+            "versionSource": "recorded"
+          }
+        ],
+        "status": "ok"
+      }
+    ]
+  },
+  "after": {
+    "night": "2026-03-31",
+    "round": {
+      "endedAt": "2026-03-31T00:21:58.168Z",
+      "id": "2026-03-31-1",
+      "startedAt": "2026-03-31T00:21:58.168Z",
+      "status": "complete",
+      "trigger": "replay"
+    },
+    "schema": 1,
+    "targets": [
+      {
+        "id": "replay-axios",
+        "kind": "repository",
+        "label": "axios, recorded registry history",
+        "packages": [
+          {
+            "name": "axios",
+            "reason": "provenance regression: 1.14.1 has no provenance, 1.14.0 had it",
+            "signals": {
+              "recordedHistory": {
+                "available": true,
+                "fetchedAt": "2026-03-31T00:21:58.168Z",
+                "source": "https://registry.npmjs.org/axios",
+                "value": {
+                  "reason": "provenance regression: 1.14.1 has no provenance, 1.14.0 had it",
+                  "state": "Possessed",
+                  "version": "1.14.1"
+                }
+              }
+            },
+            "state": "Possessed",
+            "version": "1.14.1",
+            "versionSource": "recorded"
+          }
+        ],
+        "status": "ok"
+      }
+    ]
+  },
+  "changes": [
+    {
+      "from": "Alive",
+      "id": "4441a964e135254cc323562e83ad90be6fbaae0596612f7af04f15348bd2e2c1",
+      "kind": "state-changed",
+      "package": "axios",
+      "possessing": false,
+      "remedy": null,
+      "severity": null,
+      "signals": [
+        {
+          "available": true,
+          "fetchedAt": "2026-03-31T00:21:58.168Z",
+          "name": "recordedHistory",
+          "source": "https://registry.npmjs.org/axios",
+          "value": {
+            "reason": "provenance regression: 1.14.1 has no provenance, 1.14.0 had it",
+            "state": "Possessed",
+            "version": "1.14.1"
+          }
+        }
+      ],
+      "state": "Possessed",
+      "target": "replay-axios",
+      "targetKind": "repository",
+      "to": "Possessed",
+      "triage": {
+        "reach": 0,
+        "severity": 0
+      }
+    },
+    {
+      "from": "1.14.0",
+      "id": "1d1634fc3c40f5313452a1f89dfd597f1f1e4d8504bc681cb0f2ac560e37791c",
+      "kind": "version-changed",
+      "package": "axios",
+      "possessing": false,
+      "remedy": null,
+      "severity": null,
+      "signals": [
+        {
+          "available": true,
+          "fetchedAt": "2026-03-31T00:21:58.168Z",
+          "name": "recordedHistory",
+          "source": "https://registry.npmjs.org/axios",
+          "value": {
+            "reason": "provenance regression: 1.14.1 has no provenance, 1.14.0 had it",
+            "state": "Possessed",
+            "version": "1.14.1"
+          }
+        }
+      ],
+      "state": "Possessed",
+      "target": "replay-axios",
+      "targetKind": "repository",
+      "to": "1.14.1",
+      "triage": {
+        "reach": 0,
+        "severity": 0
+      }
+    }
+  ],
+  "material": [
+    "4441a964e135254cc323562e83ad90be6fbaae0596612f7af04f15348bd2e2c1"
+  ],
+  "notMaterial": 1,
+  "firstBadAt": "2026-03-31T00:21:58.168Z",
+  "afterwards": [
+    {
+      "at": "2026-03-31T03:29:00.000Z",
+      "happened": "About three hours after it appeared, npm removes 1.14.1. A fresh install gets 1.14.0 again.",
+      "shows": "The grave is Alive again. A machine that installed 1.14.1 in those hours should still be treated as compromised.",
+      "state": "Alive",
+      "version": "1.14.0"
+    }
+  ],
+  "advisoryAt": null,
+  "gapMinutes": null,
+  "brief": {
+    "schema": 1,
+    "night": "2026-03-31",
+    "roundId": "replay-axios",
+    "kind": "judged",
+    "writtenBy": "stored",
+    "finishedAt": "2026-03-31T00:21:58.168Z",
+    "roundStatus": "complete",
+    "counts": {
+      "changes": 2,
+      "keptQuiet": 0,
+      "leftOut": 0,
+      "material": 1,
+      "notMaterial": 1,
+      "packages": 1,
+      "targets": 1
+    },
+    "entries": [
+      {
+        "changeId": "4441a964e135254cc323562e83ad90be6fbaae0596612f7af04f15348bd2e2c1",
+        "target": "replay-axios",
+        "package": "axios",
+        "kind": "state-changed",
+        "from": "Alive",
+        "to": "Possessed",
+        "verdict": "alarm",
+        "reason": "Sexton's recorded history scores axios 1.14.1 Possessed for a provenance regression: 1.14.1 has no provenance, and 1.14.0 had it. No one can trace who built 1.14.1.",
+        "signal": "recordedHistory",
+        "sourceUrl": "https://registry.npmjs.org/axios",
+        "fetchedAt": "2026-03-31T00:21:58.168Z"
+      }
+    ],
+    "summary": "One alarm for axios. At 00:21 UTC on 31 March 2026, Sexton's recorded history scores 1.14.1 Possessed, because 1.14.1 has no provenance and 1.14.0 had it.",
+    "firstLook": [],
+    "keptQuiet": [],
+    "leftOut": 0,
+    "notes": [],
+    "writtenAt": "2026-11-29T07:00:00.000Z",
+    "label": "Recorded registry history",
+    "stored": true
+  },
+  "judge": {
+    "state": "not asked"
+  }
+}

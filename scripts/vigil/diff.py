@@ -8,8 +8,8 @@ from . import snapshot as snap
 KIND_SIGNALS = {
     "new-package": ("lastPublish", "provenance"),
     "removed-package": ("lastPublish",),
-    "version-changed": ("lastPublish", "publisherChange", "provenance"),
-    "state-changed": ("lastPublish", "deprecated", "advisories", "maintainerChange", "newInstallScript"),
+    "version-changed": ("lastPublish", "publisherChange", "provenance", snap.RECORDED_SIGNAL),
+    "state-changed": ("lastPublish", "deprecated", "advisories", "maintainerChange", "newInstallScript", snap.RECORDED_SIGNAL),
     "advisory-added": ("advisories",),
     "maintainer-change": ("maintainerChange",),
     "provenance-regression": ("provenanceRegression", "provenance"),
