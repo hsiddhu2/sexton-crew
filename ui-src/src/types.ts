@@ -41,6 +41,7 @@ export interface Target {
   readonly label: string;
   readonly status: "ok" | "unavailable";
   readonly reason?: string;
+  readonly reasonKind?: string;
   readonly packages: readonly Package[];
   readonly notNpm?: readonly NotNpm[];
   readonly unresolved?: readonly { readonly name: string; readonly reason: string }[];

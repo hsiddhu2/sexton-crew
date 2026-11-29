@@ -17,11 +17,18 @@ SCAN_TIMEOUT = 300
 UNAVAILABLE = re.compile(r"(ETARGET|EBADENGINE|Unsupported engine|command not found|not found in registry|(E404|404 Not Found)[^\n]*sexton|sexton[^\n]*(E404|404 Not Found))", re.IGNORECASE)
 
 
+# Why a scan could not finish. The page turns each kind into plain advice for the owner.
+KIND_TIMEOUT = "timeout"
+KIND_SEXTON = "sexton"
+KIND_SCAN = "scan"
+
+
 class ScanFailure(Exception):
-    def __init__(self, reason, sexton_unavailable=False):
+    def __init__(self, reason, sexton_unavailable=False, kind=None):
         super().__init__(reason)
         self.reason = reason
         self.sexton_unavailable = sexton_unavailable
+        self.kind = kind or (KIND_SEXTON if sexton_unavailable else KIND_SCAN)
 
 
 def build_throwaway(base_dir, name, pairs):
@@ -69,7 +76,7 @@ def scan(runner, command, target, out_file, repo=None, timeout=SCAN_TIMEOUT):
         line = last_line(text) or "the scan wrote nothing"
         # A timeout (124) says this one scan took too long, not that Sexton cannot start. The other targets still run.
         if result.returncode == 124:
-            raise ScanFailure("the scan took longer than %d seconds" % timeout)
+            raise ScanFailure("the scan did not finish in %d seconds" % timeout, kind=KIND_TIMEOUT)
         raise ScanFailure(line, sexton_unavailable=result.returncode in (126, 127) or bool(UNAVAILABLE.search(text or "")))
     try:
         with open(out_file, encoding="utf-8") as handle:

@@ -245,6 +245,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 3. THE page SHALL show a failed Round as a failure card with the reason and the next step.
 4. THE job SHALL write every failure to the Night log as one plain line with no stack trace and no secret.
 5. THE app SHALL never report a Round as complete when any Target is unavailable.
+6. WHEN a Target cannot be read, THE job SHALL record why as one of four kinds: the scan did not finish in time, Sexton could not start, the Round ran out of time before the Target, or Sexton could not scan it. THE page SHALL name the Target and say in plain words what the owner can do for that kind.
 
 ### Requirement 15: The Fixer and the pull request (Tier 2)
 

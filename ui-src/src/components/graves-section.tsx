@@ -5,6 +5,7 @@ import { Grave } from "./grave";
 import { PackageDrawer } from "./package-drawer";
 import { WorkspacePanel } from "./workspace-panel";
 import { DemoTag } from "./demo-tag";
+import { unreadableAdvice } from "../logic/unreadable";
 
 // The graves of each Target, one tab per Target. Requirement 10.3.
 export function GravesSection({ targets, changes, demo, timeZone, olderShown = false }: { readonly targets: readonly Target[]; readonly changes: readonly Change[]; readonly demo: boolean; readonly timeZone: string; readonly olderShown?: boolean }) {
@@ -60,7 +61,10 @@ export function GravesSection({ targets, changes, demo, timeZone, olderShown = f
           <div role="tabpanel" id="sv-tabpanel" aria-labelledby={target ? `sv-tab-${target.id}` : undefined}>
             {target.status !== "ok" ? (
               <div className="sv-empty">
-                <p>This target could not be read in the last round. It is shown as unavailable, not as fine. Reason: {target.reason ?? "unknown"}.</p>
+                <p>
+                  {target.kind === "workspace" ? "The Workspace" : target.label} could not be read in the last round. It is shown as unavailable, not as fine. Reason: {target.reason ?? "unknown"}.
+                </p>
+                <p>{unreadableAdvice(target.reasonKind)}</p>
               </div>
             ) : (
               <>

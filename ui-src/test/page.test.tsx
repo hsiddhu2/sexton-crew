@@ -227,6 +227,15 @@ describe("the axios replay", () => {
 describe("the page out of Demo mode", () => {
   const live = (extra: Partial<StateDoc> = {}): StateDoc => ({ now: "2026-11-28T09:00:00Z", config: { ...CONFIG, demoMode: false }, demo: false, targets: [], changes: { changes: [] }, brief: null, nightlog: [], history: [], replays: [], next: "Add a repository to watch or turn on the Workspace target.", ...extra });
 
+  it("names a repository that could not be read and says what the owner can do", async () => {
+    const target = { id: "repo-hsiddhu2-sexton-demo", kind: "repository", label: "hsiddhu2/sexton-demo", status: "unavailable", reason: "the scan did not finish in 300 seconds", reasonKind: "timeout", packages: [] };
+    await renderWith(live({ targets: [target] as unknown as StateDoc["targets"] }));
+    const graves = document.getElementById("sv-graves")!.closest("section")!;
+    expect(within(graves).getByText(/hsiddhu2\/sexton-demo could not be read in the last round/)).toBeTruthy();
+    expect(within(graves).getByText(/Sexton did not finish within the time limit/)).toBeTruthy();
+    expect(graves.textContent).not.toContain("repo-hsiddhu2-sexton-demo");
+  });
+
   it("keeps a material change quiet with a reason and an end date, lists it and ends it", async () => {
     const change = { id: "b".repeat(64), target: "repo-demo", package: "left-pad", kind: "state-changed", from: "Alive", to: "Dead", signals: [] };
     let quiet: unknown[] = [];

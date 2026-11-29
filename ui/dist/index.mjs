@@ -1596,6 +1596,16 @@ function WorkspacePanel({ target }) {
 		})]
 	});
 }
+// src/logic/unreadable.ts
+function unreadableAdvice(kind) {
+	switch (kind) {
+		case "timeout": return "Sexton did not finish within the time limit. The scan waits on the npm registry and the advisory service, and they were slow to answer. Press Run tonight's rounds now to try again.";
+		case "sexton": return "Sexton could not start. Check the Sexton command in Settings, then press Run tonight's rounds now.";
+		case "time-limit": return "The round ran out of time before this target. Press Run tonight's rounds now to try again.";
+		case "scan": return "Sexton could not scan it. Check that the address is right and the repository is public.";
+		default: return "Press Run tonight's rounds now to try again.";
+	}
+}
 // src/components/graves-section.tsx
 function GravesSection({ targets, changes, demo, timeZone, olderShown = false }) {
 	const [tab, setTab] = useState(0);
@@ -1660,13 +1670,14 @@ function GravesSection({ targets, changes, demo, timeZone, olderShown = false })
 				role: "tabpanel",
 				id: "sv-tabpanel",
 				"aria-labelledby": target ? `sv-tab-${target.id}` : void 0,
-				children: target.status !== "ok" ? /* @__PURE__ */ jsx("div", {
+				children: target.status !== "ok" ? /* @__PURE__ */ jsxs("div", {
 					className: "sv-empty",
-					children: /* @__PURE__ */ jsxs("p", { children: [
-						"This target could not be read in the last round. It is shown as unavailable, not as fine. Reason: ",
+					children: [/* @__PURE__ */ jsxs("p", { children: [
+						target.kind === "workspace" ? "The Workspace" : target.label,
+						" could not be read in the last round. It is shown as unavailable, not as fine. Reason: ",
 						target.reason ?? "unknown",
 						"."
-					] })
+					] }), /* @__PURE__ */ jsx("p", { children: unreadableAdvice(target.reasonKind) })]
 				}) : /* @__PURE__ */ jsxs(Fragment, { children: [
 					target.kind === "workspace" ? /* @__PURE__ */ jsx(WorkspacePanel, { target }) : null,
 					sorted.length ? /* @__PURE__ */ jsx("div", {

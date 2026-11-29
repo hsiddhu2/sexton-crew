@@ -139,6 +139,11 @@ Every task names the requirements it implements and its tier. Property tests car
   - Tests: with the zone fixed to America/Los_Angeles, every time on both replay screens ends in UTC and keyv's reads 09:35, while the Night log of a real Round reads in GMT-8. The Round line names no clock time.
   - _Requirements: 10.10_
 
+- [x] 27. Say why a scan could not finish (Tier 1)
+  - `ScanFailure` carries a kind: `timeout`, `sexton` or `scan`. The Round marks a Target skipped for time as `time-limit`. Each unavailable Target stores it as `reasonKind`. The graves panel names the Target and gives the advice for its kind.
+  - Tests: a scan that times out is stored with the kind `timeout`. The page names the repository and gives the timeout advice.
+  - _Requirements: 14.6_
+
 ## Proof on Kiro Crew 0.13.1
 
 ### First runs (28 Nov 2026)

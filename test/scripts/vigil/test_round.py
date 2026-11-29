@@ -163,7 +163,9 @@ class MaterialChange(Setup):
         snapshot = jload(os.path.join(self.data, "snapshots", "snapshot-2026-11-27-1.json"))
         reasons = {t["id"]: (t["status"], t.get("reason")) for t in snapshot["targets"]}
         self.assertEqual(reasons["repo-hsiddhu2-sexton-demo"][0], "unavailable")
-        self.assertIn("took longer than", reasons["repo-hsiddhu2-sexton-demo"][1])
+        self.assertIn("did not finish in", reasons["repo-hsiddhu2-sexton-demo"][1])
+        kinds = {t["id"]: t.get("reasonKind") for t in snapshot["targets"]}
+        self.assertEqual(kinds["repo-hsiddhu2-sexton-demo"], "timeout")
         self.assertNotEqual(reasons["workspace"][1], "Sexton unavailable")
         log = " ".join(l["text"] for l in read_log(self.data))
         self.assertNotIn("Sexton unavailable", log)

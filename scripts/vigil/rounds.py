@@ -247,11 +247,13 @@ def run_round(env, config, decision, repos, cap_lines, history):
         targets.append(target)
         if sexton_down:
             target["reason"] = "Sexton unavailable"
+            target["reasonKind"] = sexton_run.KIND_SEXTON
             continue
         left = TIME_LIMIT_SECONDS - (env.clock() - started_clock)
         if left < MIN_SCAN_SECONDS:
             time_limit_hit = True
             target["reason"] = "the time limit was reached before this target"
+            target["reasonKind"] = "time-limit"
             log.append(line(env, "warn", "%s: not scanned, the time limit was reached." % item["label"]))
             continue
         out_file = os.path.join(scan_dir, item["id"] + ".json")
@@ -268,6 +270,7 @@ def run_round(env, config, decision, repos, cap_lines, history):
                 scan_files["scan-%s.json" % item["id"]] = trim_scan(out_file)
         except sexton_run.ScanFailure as failure:
             target["reason"] = failure.reason
+            target["reasonKind"] = failure.kind
             log.append(line(env, "error", "%s: the scan failed. %s" % (item["label"], failure.reason)))
             if failure.sexton_unavailable and not any(t["status"] == "ok" for t in targets):
                 sexton_down = failure.reason
