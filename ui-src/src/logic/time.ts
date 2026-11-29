@@ -10,8 +10,10 @@ export function formatTime(iso: string | null | undefined, timeZone: string): st
   }
 }
 
-// A date with no time, for the end of a quiet spell.
-export function formatDate(iso: string | null | undefined, timeZone: string): string {
+// A date with no time, for the end of a quiet spell. The end is stored as a calendar date at midnight UTC,
+// so it is shown in UTC: in a zone behind UTC it would otherwise read as the day before.
+export function formatDate(iso: string | null | undefined, _timeZone?: string): string {
+  const timeZone = "UTC";
   if (!iso) return "a date that is unknown";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "a date that is unknown";

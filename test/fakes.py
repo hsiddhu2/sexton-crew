@@ -52,6 +52,7 @@ class FakeSexton:
         self.registry = {}  # "name@tag" -> version
         self.missing = False
         self.fail = None  # (returncode, stderr)
+        self.slow = set()  # repository addresses whose scan times out
 
     def run(self, argv, timeout, cwd=None):
         self.calls.append(list(argv))
@@ -65,6 +66,8 @@ class FakeSexton:
             return Result(self.fail[0], "", self.fail[1])
         index = argv.index("scan")
         target = argv[index + 1]
+        if target in self.slow:
+            return Result(124, "", "timed out after %d seconds" % timeout)
         out = argv[argv.index("--out") + 1]
         if os.path.isdir(target):
             with open(os.path.join(target, "package.json"), encoding="utf-8") as handle:

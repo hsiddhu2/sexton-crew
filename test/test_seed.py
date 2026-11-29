@@ -121,7 +121,7 @@ class DemoNightlyJob(unittest.TestCase):
                 if os.path.exists(path):
                     with open(path, encoding="utf-8") as handle:
                         staged.extend(json.load(handle))
-            self.assertEqual([l["text"] for l in staged], ["Demo mode is on. The nightly job did not scan and did not wake the Judge."])
+            self.assertEqual([l["text"] for l in staged], ["Demo mode is on. The nightly job did not scan, so there was no round for the Judge."])
             for sub in ("evidence", "snapshots", "config"):
                 self.assertEqual(os.listdir(os.path.join(data, sub)), [])
         self.assertEqual(attempts, [])

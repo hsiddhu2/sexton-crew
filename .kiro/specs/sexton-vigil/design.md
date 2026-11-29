@@ -72,6 +72,8 @@ Everything below was observed on Kiro Crew 0.13.1 (macOS, 27 Nov 2026) unless it
 | F24 | The gateway forwards the browser's `Origin` header (`http://localhost:5476`), while `KIROCREW_GATEWAY_ORIGIN` names `http://127.0.0.1:5476`. The Writer's origin check therefore refused every write from the page. Found while exercising the page on 28 Nov 2026. | A request with a valid gateway signature is not compared by `Origin` again. Without a signature the loopback and origin checks stay. |
 | F25 | An app token reaches only the routes its manifest lists in `permissions.api`. `POST /api/notifications/push` is open to every app. `/api/crons` is not, so without it the Writer's job lookup was refused and the run button fell back to the next hour. Found on the real gateway on 28 Nov 2026, and read in the gateway's own source (its app-scope check and its cron list route, which filters an app token to the jobs that app created). | `permissions.api` lists `/api/crons` again. The gateway lets an app list and start only the jobs it created. |
 | F26 | `ctx.open_session(name, ...)` posts to `/api/chat/slots`, and the gateway's `get_or_create_slot` returns the slot it already has for that name. The wake used one fixed name, so every Round after the first sent its message into the same Judge session. Read in the gateway's own source on 29 Nov 2026. | The session name carries the Round id: `sexton-vigil-judge-<round id>`. Each Round with a Material change opens its own session (Requirement 8.1). |
+| F27 | On 29 Nov 2026 the hourly job fired on its own at 13:00 UTC and started a due Round. Its scan of a GitHub repository hit the 300-second scan limit. The script read exit code 124 as "Sexton unavailable", skipped the Workspace target and failed the whole Round. | A timeout makes only that Target unavailable, with the reason "the scan took longer than N seconds". The other Targets are still scanned and the Round is partial. Only a missing command (126, 127) or Sexton's own error means Sexton is unavailable. |
+| F28 | The page showed a quiet spell ending at midnight UTC on 15 December as "14 December" in a Pacific time zone, beside a Brief that said 15 December. Seen on 29 Nov 2026. | The end of a quiet spell is a calendar date and the page shows it in UTC. |
 
 ## Components
 
@@ -242,4 +244,4 @@ The seven open questions of the first draft were settled by the owner. Each deci
 
 ## Findings that changed the design
 
-F1 to F26 in the table above. In particular: F6 (the nightly job cannot write the protected folders, so a Writer is needed), F7 and F8 (the wake is a session opened by the script, not a paused job), and F12 (unpinned packages must be resolved first).
+F1 to F28 in the table above. In particular: F6 (the nightly job cannot write the protected folders, so a Writer is needed), F7 and F8 (the wake is a session opened by the script, not a paused job), and F12 (unpinned packages must be resolved first).

@@ -14,7 +14,7 @@ from . import brief_template, config as cfg, diff, discover as disc, due, gate, 
 from . import snapshot as snap
 from . import versions as ver
 
-DEMO_TEXT = "Demo mode is on. The nightly job did not scan and did not wake the Judge."
+DEMO_TEXT = "Demo mode is on. The nightly job did not scan, so there was no round for the Judge."
 # The job's own `timeout` in app.json. Kiro Crew 0.13.1 needs `timeout_secs` (1500) to be at least `timeout` plus 5.
 JOB_SECONDS = 1495
 WRITER_WAIT_SECONDS = 180

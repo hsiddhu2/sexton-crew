@@ -127,6 +127,20 @@ class MaterialChange(Setup):
         brief = jload(os.path.join(self.data, "snapshots", "brief-2026-11-28-1.json"))
         self.assertEqual(brief["keptQuiet"][0]["waiver"]["reason"], "known")
 
+    def test_a_scan_that_times_out_leaves_that_target_unavailable_and_the_others_scanned(self):
+        # Seen on a real gateway on 29 Nov 2026: a repository scan hit the time limit and the whole Round was called "Sexton unavailable".
+        set_config(self.data, repositories=[REPO], workspaceTarget=True)
+        self.sexton.slow.add(REPO)
+        out = self.run_at(NIGHT1)
+        self.assertEqual(out["status"], "partial")
+        snapshot = jload(os.path.join(self.data, "snapshots", "snapshot-2026-11-27-1.json"))
+        reasons = {t["id"]: (t["status"], t.get("reason")) for t in snapshot["targets"]}
+        self.assertEqual(reasons["repo-hsiddhu2-sexton-demo"][0], "unavailable")
+        self.assertIn("took longer than", reasons["repo-hsiddhu2-sexton-demo"][1])
+        self.assertNotEqual(reasons["workspace"][1], "Sexton unavailable")
+        log = " ".join(l["text"] for l in read_log(self.data))
+        self.assertNotIn("Sexton unavailable", log)
+
     def test_with_a_fake_clock_a_change_kept_quiet_wakes_the_judge_again_once_the_quiet_ends(self):
         set_config(self.data, repositories=[REPO])
         quiet = {"id": "w", "package": "alpha", "target": "repo-hsiddhu2-sexton-demo", "kind": "state-changed", "reason": "known", "expiresAt": "2026-11-30T06:00:00Z"}

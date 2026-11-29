@@ -86,7 +86,8 @@ function formatTime(iso, timeZone) {
 		return date.toISOString().slice(0, 16).replace("T", " ") + " UTC";
 	}
 }
-function formatDate(iso, timeZone) {
+function formatDate(iso, _timeZone) {
+	const timeZone = "UTC";
 	if (!iso) return "a date that is unknown";
 	const date = new Date(iso);
 	if (Number.isNaN(date.getTime())) return "a date that is unknown";

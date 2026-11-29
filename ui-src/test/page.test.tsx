@@ -54,7 +54,7 @@ describe("the page in Demo mode (Requirements 2, 10.2)", () => {
   });
 
   it("says kept quiet by you until a date, and never shows the word waiver", async () => {
-    await renderWith(demoState());
+    await renderWith({ ...demoState(), config: { ...CONFIG, timezone: "America/Los_Angeles" } });
     expect(screen.getByText("This is Demo data. Turn Demo mode off to keep a real change quiet.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Stop keeping @demo/search-mcp quiet" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getAllByText(/Kept quiet by you until 15 December 2026/).length).toBeGreaterThanOrEqual(1);

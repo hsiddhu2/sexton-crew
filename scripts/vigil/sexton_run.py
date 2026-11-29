@@ -67,7 +67,10 @@ def scan(runner, command, target, out_file, repo=None, timeout=SCAN_TIMEOUT):
     text = result.stderr or result.stdout
     if result.returncode not in (0, 1) or not os.path.exists(out_file):
         line = last_line(text) or "the scan wrote nothing"
-        raise ScanFailure(line, sexton_unavailable=result.returncode in (124, 126, 127) or bool(UNAVAILABLE.search(text or "")))
+        # A timeout (124) says this one scan took too long, not that Sexton cannot start. The other targets still run.
+        if result.returncode == 124:
+            raise ScanFailure("the scan took longer than %d seconds" % timeout)
+        raise ScanFailure(line, sexton_unavailable=result.returncode in (126, 127) or bool(UNAVAILABLE.search(text or "")))
     try:
         with open(out_file, encoding="utf-8") as handle:
             data = json.load(handle)
