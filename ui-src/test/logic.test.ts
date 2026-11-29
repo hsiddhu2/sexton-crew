@@ -124,3 +124,11 @@ describe("the Workspace target at a glance", () => {
     expect(versionSourceText("registry-today")).toBe(REGISTRY_TODAY_TEXT);
   });
 });
+
+describe("Try to fool it in plain words", () => {
+  it("names the whole target, never a bare star, when the false entry judges an unreadable target", async () => {
+    const { claimText } = await import("../src/logic/fool-words");
+    const e = { changeId: "d".repeat(64), package: "*", target: "repo-hsiddhu2-sexton-demo", kind: "target-unavailable", from: "ok", to: "unavailable", verdict: "ignore", sourceUrl: "x", fetchedAt: "y", problems: [] };
+    expect(claimText(e)).toBe('It judged the whole target repo-hsiddhu2-sexton-demo: target could not be read from ok to unavailable. It gave the verdict "ignore".');
+  });
+});

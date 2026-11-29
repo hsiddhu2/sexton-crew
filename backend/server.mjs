@@ -548,7 +548,7 @@ export function foolCheck(judgeInput) {
     if (!problems.length) accepted.set(raw.changeId, raw);
     // The change the entry claims to judge, in words the page can show. A change that was never sent has none.
     const change = byId.get(raw.changeId);
-    const claim = change ? { package: change.package, kind: change.kind, from: change.from ?? null, to: change.to ?? null } : { package: null, kind: null, from: null, to: null };
+    const claim = change ? { package: change.package, target: change.target, kind: change.kind, from: change.from ?? null, to: change.to ?? null } : { package: null, target: null, kind: null, from: null, to: null };
     return { changeId: raw.changeId, ...claim, verdict: raw.verdict, sourceUrl: raw.sourceUrl, fetchedAt: raw.fetchedAt, problems };
   });
   return { roundId: judgeInput.roundId, night: judgeInput.night, refused: accepted.size === 0, stored: false, entries };

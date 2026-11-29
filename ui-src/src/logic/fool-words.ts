@@ -8,7 +8,9 @@ export function claimText(e: FoolEntry): string {
   const verdict = `It gave the verdict "${e.verdict}".`;
   if (!e.package) return `It judged a change that was never sent, id ${e.changeId.slice(0, 12)}. ${verdict}`;
   const span = e.from || e.to ? ` from ${e.from ?? "none"} to ${e.to ?? "none"}` : "";
-  return `It judged ${e.package}: ${kindText(e.kind ?? "").toLowerCase()}${span}. ${verdict}`;
+  // "*" stands for a whole Target, such as a repository whose scan could not be read.
+  const subject = e.package === "*" ? `the whole target ${e.target ?? "that was scanned"}` : e.package;
+  return `It judged ${subject}: ${kindText(e.kind ?? "").toLowerCase()}${span}. ${verdict}`;
 }
 
 // Each failed check in plain words. A check this page does not know is shown as the Writer wrote it.
