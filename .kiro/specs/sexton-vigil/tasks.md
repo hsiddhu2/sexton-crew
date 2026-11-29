@@ -112,6 +112,11 @@ Every task names the requirements it implements and its tier. Property tests car
   - Acceptance on a real gateway: "Run it with the Judge" wakes the Judge once and its Brief is checked.
   - _Requirements: 2.2, 12.4 to 12.10_
 
+- [x] 22. Try to fool it (Tier 1)
+  - The Writer's `fool` route, `entryProblems` shared with the intake, the page's "Try to fool it" box.
+  - Tests: every failed check is named. In Demo mode and out of it, 50 runs each, the data folder and the state document are byte for byte the same after the attempt. The page shows refusals, never a Brief entry.
+  - _Requirements: 8.10_
+
 ## Proof on Kiro Crew 0.13.1
 
 ### First runs (28 Nov 2026)

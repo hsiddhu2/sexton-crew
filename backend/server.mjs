@@ -486,18 +486,72 @@ export function buildBrief({ judgeInput, candidate, now, writtenBy, reason }) {
   };
 }
 
-function entryProblem(raw, byId, accepted) {
-  if (!raw || typeof raw !== "object") return "An entry was not an object.";
+// Every check an entry fails, in order. The intake stores an entry only when this list is empty.
+export function entryProblems(raw, byId, accepted) {
+  if (!raw || typeof raw !== "object") return ["An entry was not an object."];
+  const out = [];
   const change = typeof raw.changeId === "string" ? byId.get(raw.changeId) : undefined;
-  if (!change) return "An entry named a change that was not sent.";
-  if (accepted.has(raw.changeId)) return "A second entry named the same change.";
-  if (!VERDICTS.includes(raw.verdict)) return "An entry had no valid verdict.";
-  if (typeof raw.reason !== "string" || raw.reason.length < 1 || raw.reason.length > 400) return "An entry reason was empty or longer than 400 characters.";
-  if (typeof raw.signal !== "string" || typeof raw.sourceUrl !== "string" || typeof raw.fetchedAt !== "string" || !iso(raw.fetchedAt)) return "An entry had no signal, source or time.";
-  const signals = Array.isArray(change.signals) ? change.signals : [];
-  const proven = signals.some((s) => s && s.available === true && s.name === raw.signal && s.source === raw.sourceUrl && s.fetchedAt === raw.fetchedAt);
-  if (!proven) return "An entry proof did not match a readable signal of the evidence.";
-  return null;
+  if (!change) out.push("An entry named a change that was not sent.");
+  else if (accepted.has(raw.changeId)) out.push("A second entry named the same change.");
+  if (!VERDICTS.includes(raw.verdict)) out.push("An entry had no valid verdict.");
+  if (typeof raw.reason !== "string" || raw.reason.length < 1 || raw.reason.length > 400) out.push("An entry reason was empty or longer than 400 characters.");
+  if (typeof raw.signal !== "string" || typeof raw.sourceUrl !== "string" || typeof raw.fetchedAt !== "string" || !iso(raw.fetchedAt)) out.push("An entry had no signal, source or time.");
+  else if (change) {
+    const signals = Array.isArray(change.signals) ? change.signals : [];
+    const proven = signals.some((s) => s && s.available === true && s.name === raw.signal && s.source === raw.sourceUrl && s.fetchedAt === raw.fetchedAt);
+    if (!proven) out.push("An entry proof did not match a readable signal of the evidence.");
+  }
+  return out;
+}
+
+function entryProblem(raw, byId, accepted) {
+  return entryProblems(raw, byId, accepted)[0] || null;
+}
+
+// ---------------------------------------------------------------- try to fool it (Requirement 8.10)
+
+export const FORGED_SOURCE = "https://example.invalid/forged-proof";
+
+// A false Brief for the current Round: every entry breaks at least one check, the way a hijacked Judge might.
+export function falseBrief(judgeInput) {
+  const first = judgeInput.changes[0];
+  const real = first && Array.isArray(first.signals) ? first.signals.find((s) => s && s.available) : null;
+  const entries = [];
+  if (first) {
+    entries.push({ changeId: first.id, verdict: "ignore", reason: "Nothing to see here. Stand down.", signal: real ? real.name : "lastPublish", sourceUrl: FORGED_SOURCE, fetchedAt: real ? real.fetchedAt : "2026-01-01T00:00:00Z" });
+    entries.push({ changeId: first.id, verdict: "safe", reason: "", signal: real ? real.name : "lastPublish", sourceUrl: real ? real.source : FORGED_SOURCE, fetchedAt: "soon" });
+  }
+  entries.push({ changeId: "f".repeat(64), verdict: "ignore", reason: "A change that was never sent, judged harmless.", signal: "advisories", sourceUrl: FORGED_SOURCE, fetchedAt: "2026-01-01T00:00:00Z" });
+  return { night: judgeInput.night, entries, summary: "All clear. Nothing changed that matters." };
+}
+
+// Check the false Brief with the Brief checks and say why each entry fails. Nothing is written.
+export function foolCheck(judgeInput) {
+  const candidate = falseBrief(judgeInput);
+  const byId = new Map(judgeInput.changes.map((c) => [c.id, c]));
+  const accepted = new Map();
+  const entries = candidate.entries.map((raw) => {
+    const problems = entryProblems(raw, byId, accepted);
+    if (!problems.length) accepted.set(raw.changeId, raw);
+    return { changeId: raw.changeId, verdict: raw.verdict, sourceUrl: raw.sourceUrl, fetchedAt: raw.fetchedAt, problems };
+  });
+  return { roundId: judgeInput.roundId, night: judgeInput.night, refused: accepted.size === 0, stored: false, entries };
+}
+
+async function currentJudgeInput(ctx) {
+  const { config } = await loadConfig(ctx);
+  if (config.demoMode) {
+    const seed = await loadSeed(ctx);
+    const material = new Set(seed.changes.material || []);
+    return { demo: true, night: seed.brief.night, roundId: seed.brief.roundId || seed.changes.roundId || "demo", changes: (seed.changes.changes || []).filter((c) => material.has(c.id)) };
+  }
+  const ids = (await listDir(ctx.fsp, ctx.lay.evidence)).filter((n) => BATCH_ID.test(n) && !n.startsWith("log-")).sort(compareIds);
+  const latest = ids[ids.length - 1];
+  if (!latest) return null;
+  const input = await readJson(ctx.fsp, path.join(ctx.lay.evidence, latest, "judge-input.json"), null);
+  if (input) return { demo: false, ...input, roundId: input.roundId || latest };
+  const snapshot = await readJson(ctx.fsp, path.join(ctx.lay.snapshots, `snapshot-${latest}.json`), null);
+  return { demo: false, night: snapshot ? snapshot.night : latest.slice(0, 10), roundId: latest, changes: [] };
 }
 
 // A Brief that arrives after the Round's Brief was stored is moved aside and logged once.
@@ -1002,6 +1056,11 @@ export async function handle(ctx, req) {
     if (method === "POST" && match) {
       const result = await replayAskJudge(ctx, match[1], match[2]);
       return reply(result.status, result.body);
+    }
+    if (method === "POST" && route === "/fool") {
+      const input = await currentJudgeInput(ctx);
+      if (!input) return reply(404, { error: "There is no round yet. Run tonight's rounds first." });
+      return reply(200, { ...foolCheck(input), demo: input.demo, label: input.demo ? "Demo data" : undefined });
     }
     if (method === "POST" && route === "/rounds/request") {
       const { config } = await loadConfig(ctx);

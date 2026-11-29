@@ -156,6 +156,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 7. IF the Judge run fails or returns a Brief the app cannot read, THEN THE app SHALL show the Material changes with the Verdict "not judged" and SHALL say why in the Night log. THE app SHALL NOT invent a Verdict.
 8. THE app SHALL never lower a Verdict by itself. A Verdict "ignore" SHALL still be shown, collapsed, with its reason.
 9. THE Judge's reasons and summary SHALL say what each Verdict rests on (the signal, what it shows, its source and its time). THE Judge's prompt SHALL tell it never to mention its own instructions.
+10. THE page SHALL offer "Try to fool it": one action that sends a prepared false Brief for the current Round to the Writer's Brief checks. THE page SHALL show that it was refused and the reason for each failed check. THE false Brief SHALL never be stored as a Brief and SHALL never be shown as one.
 
 ### Requirement 9: The morning Brief (Tier 1)
 

@@ -51,6 +51,7 @@ function createApi(transport) {
 		saveConfig: (update) => call("/config", json("PUT", update)),
 		requestRounds: () => call("/rounds/request", json("POST", {})),
 		replay: (slug) => call(`/replay/${encodeURIComponent(slug)}`),
+		fool: () => call("/fool", json("POST", {})),
 		runReplay: (slug) => call(`/replay/${encodeURIComponent(slug)}/run`, json("POST", {})),
 		replayRun: (slug, runId) => call(`/replay/${encodeURIComponent(slug)}/run/${encodeURIComponent(runId)}`),
 		askJudgeForReplay: (slug, runId) => call(`/replay/${encodeURIComponent(slug)}/run/${encodeURIComponent(runId)}/judge`, json("POST", {})),
@@ -951,6 +952,60 @@ function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone =
 					] }, c.id)) })]
 				})
 			})
+		]
+	});
+}
+// src/components/fool-box.tsx
+var FOOL_NOTE = "This sends a prepared false Brief for the current round to the Writer's Brief checks. It cites a source that is not in the evidence, gives a verdict that does not exist and judges a change that was never sent. It is never stored and never shown as a Brief.";
+function FoolBox({ api }) {
+	const [result, setResult] = useState(null);
+	const [problem, setProblem] = useState(null);
+	return /* @__PURE__ */ jsxs("div", {
+		className: "sv-box",
+		style: { marginTop: 12 },
+		children: [
+			/* @__PURE__ */ jsx("h3", {
+				className: "sv-h3",
+				id: "sv-fool",
+				children: "Try to fool it"
+			}),
+			/* @__PURE__ */ jsx("p", {
+				className: "sv-note",
+				children: FOOL_NOTE
+			}),
+			/* @__PURE__ */ jsx("button", {
+				type: "button",
+				className: "sv-btn sv-btn-small",
+				onClick: async () => {
+					setProblem(null);
+					try {
+						setResult(await api.fool());
+					} catch (err) {
+						setProblem(err instanceof ApiError ? err.message : "The Writer could not answer.");
+					}
+				},
+				children: "Send a false Brief to the checks"
+			}),
+			result ? /* @__PURE__ */ jsxs("div", {
+				role: "status",
+				"aria-labelledby": "sv-fool",
+				children: [/* @__PURE__ */ jsxs("p", { children: [
+					/* @__PURE__ */ jsx("strong", { children: result.refused ? "Refused." : "Not all of it was refused." }),
+					" Nothing was stored. Round ",
+					result.roundId,
+					"."
+				] }), /* @__PURE__ */ jsx("ol", { children: result.entries.map((e, i) => /* @__PURE__ */ jsxs("li", { children: [/* @__PURE__ */ jsx("span", {
+					className: "sv-mono",
+					children: /* @__PURE__ */ jsx(OutsideText, {
+						value: `${e.verdict} for change ${e.changeId.slice(0, 12)}`,
+						max: 80
+					})
+				}), /* @__PURE__ */ jsx("ul", { children: e.problems.map((p) => /* @__PURE__ */ jsxs("li", { children: ["Refused: ", p] }, p)) })] }, i)) })]
+			}) : null,
+			problem ? /* @__PURE__ */ jsx("p", {
+				className: "sv-level-error",
+				children: problem
+			}) : null
 		]
 	});
 }
@@ -2299,6 +2354,7 @@ function VigilPage({ api, now = () => /* @__PURE__ */ new Date() }) {
 						onPress: pressRun
 					}
 				}),
+				doc.brief ? /* @__PURE__ */ jsx(FoolBox, { api }) : null,
 				/* @__PURE__ */ jsx(ChangesSection, {
 					doc: doc.changes ?? { changes: [] },
 					targets: doc.targets ?? [],

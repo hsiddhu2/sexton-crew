@@ -9,6 +9,7 @@ import { PALETTE_CSS } from "../palette";
 import { STYLES } from "../styles";
 import { BriefSection } from "./brief-section";
 import { ChangesSection } from "./changes-section";
+import { FoolBox } from "./fool-box";
 import { GravesSection } from "./graves-section";
 import { Icon } from "./icon";
 import { NightLogSection } from "./night-log-section";
@@ -238,6 +239,7 @@ export function VigilPage({ api, now = () => new Date() }: { readonly api: Api; 
             }}
             emptyAction={doc.demo ? null : { label: run.label, onPress: pressRun }}
           />
+          {doc.brief ? <FoolBox api={api} /> : null}
           <ChangesSection doc={doc.changes ?? { changes: [] }} targets={doc.targets ?? []} demo={doc.demo} firstNight={firstNight} olderShown={!!picked} timeZone={tz} />
           <GravesSection targets={doc.targets ?? []} changes={doc.changes?.changes ?? []} demo={doc.demo} timeZone={tz} olderShown={!!picked} />
           <NightLogSection entries={doc.nightlog ?? []} nights={nights} demo={doc.demo} timeZone={tz} />

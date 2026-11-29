@@ -90,6 +90,31 @@ describe("the page in Demo mode (Requirements 2, 10.2)", () => {
     expect(screen.getByText("Step 2 of 2")).toBeTruthy();
   });
 
+  it("shows a false Brief only as refusals with their reasons, never as a Brief", async () => {
+    const refused = {
+      roundId: "2026-11-27-1",
+      night: "2026-11-27",
+      refused: true,
+      stored: false,
+      demo: true,
+      entries: [
+        { changeId: "a".repeat(64), verdict: "ignore", sourceUrl: "https://example.invalid/forged-proof", fetchedAt: "2026-11-27T06:00:41.000Z", problems: ["An entry proof did not match a readable signal of the evidence."] },
+        { changeId: "f".repeat(64), verdict: "ignore", sourceUrl: "https://example.invalid/forged-proof", fetchedAt: "2026-01-01T00:00:00Z", problems: ["An entry named a change that was not sent."] },
+      ],
+    };
+    await renderWith(demoState(), { "POST /apps/sexton-vigil/api/fool": refused });
+    const brief = document.getElementById("sv-brief")!.closest("section")!;
+    const entriesBefore = within(brief).getAllByRole("article").length;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send a false Brief to the checks" }));
+    });
+    expect(await screen.findByText("Refused.")).toBeTruthy();
+    expect(screen.getByText("Refused: An entry proof did not match a readable signal of the evidence.")).toBeTruthy();
+    expect(screen.getByText("Refused: An entry named a change that was not sent.")).toBeTruthy();
+    expect(within(brief).getAllByRole("article")).toHaveLength(entriesBefore);
+    expect(screen.queryByText(/forged-proof/)).toBeNull();
+  });
+
   it("replays a night through the real pipeline, labelled, and wakes the Judge only after a second press", async () => {
     const run = seedRun();
     let judged = false;

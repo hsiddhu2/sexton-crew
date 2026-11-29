@@ -234,3 +234,13 @@ export interface ReplayRun {
   readonly brief: Brief & { readonly notes?: readonly string[] };
   readonly judge: ReplayJudge;
 }
+
+// What the Brief checks said about a false Brief. It is never stored and never shown as a Brief. Requirement 8.10.
+export interface FoolResult {
+  readonly roundId: string;
+  readonly night: string;
+  readonly refused: boolean;
+  readonly stored: false;
+  readonly demo?: boolean;
+  readonly entries: readonly { readonly changeId: string; readonly verdict: string; readonly sourceUrl: string; readonly fetchedAt: string; readonly problems: readonly string[] }[];
+}
