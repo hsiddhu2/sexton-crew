@@ -195,6 +195,65 @@ class MaterialChange(Setup):
         self.assertTrue(marker["failed"])
 
 
+OTHER = "https://github.com/example-owner/second"
+
+
+class RetriesOnAFakeClock(Setup):
+    """Requirement 5.10. A night that could not be read is tried at most 3 times, on later hours, then closed."""
+
+    def setUp(self):
+        super().setUp()
+        self.sexton.repos[OTHER] = [sexton_package("gamma", "1.0.0")]
+        set_config(self.data, repositories=[REPO, OTHER])
+        self.run_at(NIGHT1)
+
+    def scans_of(self, url):
+        return sum(1 for argv in self.sexton.calls if url in argv)
+
+    def test_three_failing_hours_give_exactly_three_attempts_then_none_and_no_judge(self):
+        self.sexton.repos[REPO] = None
+        outs = [self.run_at("2026-11-28T%02d:05:00Z" % h) for h in range(6, 12)]
+        self.assertEqual([o.get("ran") for o in outs], [True, True, True, False, False, False])
+        self.assertEqual(self.wake.infos, [])
+        texts = [l["text"] for l in read_log(self.data)]
+        self.assertTrue(any("Attempt 1 of 3." in t for t in texts))
+        self.assertTrue(any("Attempt 3 of 3." in t for t in texts))
+        self.assertTrue(any(t.startswith("Night 2026-11-28 is closed as could not be read after 3 attempts: hsiddhu2/sexton-demo.") for t in texts))
+        last = jload(os.path.join(self.data, "snapshots", "snapshot-2026-11-28-3.json"))
+        self.assertEqual((last["round"]["trigger"], last["round"]["attempt"], last["round"]["closed"]), ("retry", 3, True))
+        self.assertEqual(self.scans_of(OTHER), 2, "the readable repository is scanned on the first attempt only")
+        self.assertTrue(self.run_at("2026-11-29T06:05:00Z")["ran"], "the next night starts fresh")
+
+    def test_a_retry_that_succeeds_closes_the_night_and_scans_only_what_was_unread(self):
+        self.sexton.repos[REPO] = None
+        self.run_at("2026-11-28T06:05:00Z")
+        before = self.scans_of(OTHER)
+        self.sexton.repos[REPO] = [sexton_package("alpha", "1.0.0"), sexton_package("beta", "2.0.0")]
+        out = self.run_at("2026-11-28T07:05:00Z")
+        self.assertEqual(out["status"], "complete")
+        self.assertEqual(self.scans_of(OTHER), before)
+        retry = jload(os.path.join(self.data, "snapshots", "snapshot-2026-11-28-2.json"))
+        carried = {t["id"]: t.get("carriedFrom") for t in retry["targets"]}
+        self.assertEqual(carried, {"repo-hsiddhu2-sexton-demo": None, "repo-example-owner-second": "2026-11-28-1"})
+        self.assertFalse(self.run_at("2026-11-28T08:05:00Z")["ran"])
+
+    def test_no_change_is_sent_to_the_judge_twice_in_one_night(self):
+        self.sexton.repos[REPO] = None
+        self.sexton.overrides["gamma"] = {"state": "Dead"}
+        first = self.run_at("2026-11-28T06:05:00Z")
+        self.assertTrue(first["woke"])
+        self.sexton.repos[REPO] = [sexton_package("alpha", "1.0.0"), sexton_package("beta", "2.0.0")]
+        second = self.run_at("2026-11-28T07:05:00Z")
+        self.assertFalse(second["woke"])
+        self.assertEqual(len(self.wake.infos), 1)
+        changes = jload(os.path.join(self.data, "snapshots", "changes-2026-11-28-2.json"))
+        self.assertEqual((changes["material"], len(changes["alreadyJudged"])), ([], 1))
+        write_json(os.path.join(self.data, "runtime", "request.json"), {"requestedAt": "x"})
+        third = self.run_at("2026-11-28T07:30:00Z")
+        self.assertFalse(third["woke"], "a manual round tonight does not send it again either")
+        self.assertEqual(len(self.wake.infos), 1)
+
+
 class Failures(Setup):
     def test_sexton_missing_is_a_failed_round_with_no_brief_and_no_wake(self):
         set_config(self.data, repositories=[REPO])

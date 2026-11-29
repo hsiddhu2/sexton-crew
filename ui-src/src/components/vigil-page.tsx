@@ -71,6 +71,7 @@ export function VigilPage({ api, now = () => new Date() }: { readonly api: Api; 
   const stale = doc && !doc.demo ? staleNotice(history, now()) : null;
   const run = runView({ demo: !!doc?.demo, running: doc?.running, requested: doc?.requested, busy, timeZone: tz });
   const lastFailed = !doc?.demo && doc?.round?.status === "failed";
+  const closedNight = !doc?.demo ? history.find((r) => r.closed && r.night === history[0]?.night) ?? null : null;
   const failLine = lastFailed ? [...(doc?.nightlog ?? [])].reverse().find((e) => e.level === "error" && e.roundId === doc?.round?.id)?.text : null;
 
   async function pressRun() {
@@ -172,6 +173,17 @@ export function VigilPage({ api, now = () => new Date() }: { readonly api: Api; 
         <div className="sv-banner sv-banner-error" role="alert">
           <p>
             <strong>The last round failed.</strong> {failLine ?? "The night log has the reason."} Check the Sexton command in the settings, then run the rounds again.
+          </p>
+          <button type="button" className="sv-btn sv-btn-small" onClick={pressRun} disabled={run.disabled}>
+            {run.label}
+          </button>
+        </div>
+      ) : null}
+
+      {closedNight ? (
+        <div className="sv-banner sv-banner-warn" role="status">
+          <p>
+            <strong>Night {closedNight.night} could not be read.</strong> It was tried {closedNight.attempt ?? 3} times on different hours. {closedNight.unreadable?.length ? `${closedNight.unreadable.join(", ")} could not be read.` : ""} No more tries are made tonight, and the next night starts fresh. You can still run the rounds now.
           </p>
           <button type="button" className="sv-btn sv-btn-small" onClick={pressRun} disabled={run.disabled}>
             {run.label}

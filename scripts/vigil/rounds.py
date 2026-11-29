@@ -151,7 +151,10 @@ def execute(env):
             stage_log(env, [line(env, "info", DEMO_TEXT)])
         return {"ran": False, "reason": "demo"}
     history = load_history(paths)
-    rounds = [{"night": s["night"], "trigger": s["round"].get("trigger"), "status": s["round"]["status"]} for s in history]
+    rounds = [
+        {"night": s["night"], "trigger": s["round"].get("trigger"), "status": s["round"]["status"], "unreadable": sum(1 for t in s["targets"] if t["status"] != "ok"), "startedAt": s["round"].get("startedAt")}
+        for s in history
+    ]
     marker = os.path.exists(paths.request_file)
     decision = due.due(now, tz, config["hour"], rounds, locking.is_held(paths.lock_file, now.timestamp()), marker)
     if not decision.due:
@@ -242,7 +245,14 @@ def run_round(env, config, decision, repos, cap_lines, history):
     plan = [("repository", r) for r in repos]
     if config["workspaceTarget"]:
         plan.append(("workspace", {"id": "workspace", "kind": "workspace", "label": "Workspace"}))
+    # A retry scans only what tonight's earlier attempts could not read. A Target already read tonight is carried over
+    # unchanged from the attempt that read it, so the graves stay whole and nothing is scanned twice.
+    read_tonight = read_targets_tonight(history, night) if decision.trigger == "retry" else {}
     for index, (kind, item) in enumerate(plan):
+        if item["id"] in read_tonight:
+            carried, from_round = read_tonight[item["id"]]
+            targets.append(dict(carried, carriedFrom=from_round))
+            continue
         target = {"id": item["id"], "kind": kind, "label": item["label"], "status": "unavailable", "packages": []}
         targets.append(target)
         if sexton_down:
@@ -282,15 +292,30 @@ def run_round(env, config, decision, repos, cap_lines, history):
     else:
         status = "late-complete" if decision.late_minutes else "complete"
     info = {"id": round_id, "trigger": decision.trigger, "startedAt": iso(started), "endedAt": iso(ended), "status": status}
+    unread_now = [t for t in targets if t["status"] != "ok"]
+    scheduled = decision.trigger in due.SCHEDULED
+    if scheduled:
+        info["attempt"] = decision.attempt
+        if unread_now and decision.attempt >= due.MAX_ATTEMPTS:
+            info["closed"] = True
     if decision.late_minutes:
         info["lateMinutes"] = decision.late_minutes
         log.append(line(env, "warn", "Round %s ran %d minutes late." % (round_id, decision.late_minutes)))
     snapshot = {"schema": 1, "night": night, "round": info, "targets": targets}
     snap.validate(snapshot)
 
+    attempt_text = " Attempt %d of %d." % (decision.attempt, due.MAX_ATTEMPTS) if scheduled and (decision.attempt > 1 or unread_now) else ""
+    closing = None
+    if info.get("closed"):
+        closing = "Night %s is closed as could not be read after %d attempts: %s. The next night starts fresh. You can still press Run tonight's rounds now." % (night, due.MAX_ATTEMPTS, ", ".join(t["label"] for t in unread_now))
+    elif scheduled and unread_now:
+        closing = "%s could not be read. It is tried again on a later hour, %d more time(s) at most." % (", ".join(t["label"] for t in unread_now), due.MAX_ATTEMPTS - decision.attempt)
+
     if status == "failed":
         scan_files = {}
-        log.append(line(env, "error", "Round %s failed: Sexton unavailable. %s" % (round_id, sexton_down)))
+        log.append(line(env, "error", "Round %s failed: Sexton unavailable. %s%s" % (round_id, sexton_down, attempt_text)))
+        if closing:
+            log.append(line(env, "warn", closing))
         files = {"snapshot.json": snap.encode(snapshot), "nightlog.json": log}
         stage.write_batch(paths.staging, round_id, files, iso(ended))
         stage.wait_promoted(paths.snapshots, round_id, WRITER_WAIT_SECONDS, env.clock, env.sleep)
@@ -304,6 +329,10 @@ def run_round(env, config, decision, repos, cap_lines, history):
     baseline_nights = sorted(b[0]["night"] for b in baselines.values() if b is not None)
     waivers = cfg.load_waivers(paths.waivers_file)
     gated = gate.gate(changes, waivers, ended)
+    # No change is sent to the Judge twice in one night. One already in tonight's judge input is left out of this one.
+    sent = sent_tonight(paths, night)
+    already = [c for c in gated["material"] if c["id"] in sent]
+    gated["material"] = [c for c in gated["material"] if c["id"] not in sent]
     for note in notes:
         log.append(line(env, "info", note))
     unread_signals = sum(1 for c in changes if c["kind"] == "signal-unavailable")
@@ -320,16 +349,31 @@ def run_round(env, config, decision, repos, cap_lines, history):
         "notMaterial": gated["ignored"],
         "unreadSignals": unread_signals,
         "unreadable": len(gated["unreadable"]),
+        "alreadyJudged": len(already),
     }
     wakes = bool(gated["material"])
     log.append(
         line(
             env,
             "info",
-            "Round %s (%s) %s. Night %s. It took %s. Targets scanned: %d. Changes found: %d. Material changes: %d. Judge: %s."
-            % (round_id, decision.trigger, status, night, took(info["startedAt"], info["endedAt"]), counts["targets"] - counts["unavailable"], counts["changes"], counts["material"], "woken" if wakes else "not woken"),
+            "Round %s (%s) %s. Night %s. It took %s. Targets scanned: %d. Changes found: %d. Material changes: %d. Judge: %s.%s%s"
+            % (
+                round_id,
+                decision.trigger,
+                status,
+                night,
+                took(info["startedAt"], info["endedAt"]),
+                counts["targets"] - counts["unavailable"],
+                counts["changes"],
+                counts["material"],
+                "woken" if wakes else "not woken",
+                " %d change(s) were already sent to the Judge tonight and were not sent again." % len(already) if already else "",
+                attempt_text,
+            ),
         )
     )
+    if closing:
+        log.append(line(env, "warn", closing))
     files = dict(scan_files)
     files["snapshot.json"] = snap.encode(snapshot)
     files["changes.json"] = {
@@ -342,6 +386,7 @@ def run_round(env, config, decision, repos, cap_lines, history):
         "leftOut": gated["leftOut"],
         "notMaterial": gated["ignored"],
         "unreadable": [c["id"] for c in gated["unreadable"]],
+        "alreadyJudged": [c["id"] for c in already],
     }
     if wakes:
         files["judge-input.json"] = {
@@ -378,6 +423,29 @@ def run_round(env, config, decision, repos, cap_lines, history):
             stage.write_atomic(marker, stage.to_bytes({"id": round_id, "failed": True, "reason": redact.safe_line(error, 120)}))
             stage_log(env, [line(env, "warn", "Round %s: the Judge could not be started. %s" % (round_id, redact.safe_line(error, 160)))])
     return outcome
+
+
+def read_targets_tonight(history, night):
+    """Targets read by tonight's earlier scheduled attempts: id -> (target, round id), from the latest that read it."""
+    out = {}
+    for item in sorted((h for h in history if h["night"] == night and h["round"].get("trigger") in due.SCHEDULED), key=lambda h: snap.round_key(h["round"]["id"])):
+        for target in item["targets"]:
+            if target["status"] == "ok":
+                clean = {k: v for k, v in target.items() if k != "carriedFrom"}
+                out[target["id"]] = (clean, target.get("carriedFrom") or item["round"]["id"])
+    return out
+
+
+def sent_tonight(paths, night):
+    """Ids of every change already in a judge input of this night."""
+    ids = set()
+    for path in glob.glob(os.path.join(paths.evidence, night + "-*", "judge-input.json")):
+        try:
+            with open(path, encoding="utf-8") as handle:
+                ids.update(c.get("id") for c in (json.load(handle).get("changes") or []) if isinstance(c, dict))
+        except (OSError, ValueError):
+            continue
+    return ids
 
 
 def trim_scan(path):

@@ -748,6 +748,7 @@ function unreadableAdvice(kind) {
 }
 // src/components/brief-section.tsx
 function roundLabel(r) {
+	if (r.closed) return "could not be read";
 	if (!r.brief) return r.status === "failed" ? "failed" : "no brief";
 	if (r.brief.kind === "first-look") return "first look";
 	const a = r.brief.verdicts.alarm ?? 0;
@@ -960,6 +961,7 @@ function BriefBody({ brief, timeZone }) {
 function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone = "UTC" }) {
 	const material = new Set(doc.material ?? []);
 	const unreadable = new Set(doc.unreadable ?? []);
+	const already = new Set(doc.alreadyJudged ?? []);
 	const quiet = new Map((doc.keptQuiet ?? []).map((k) => [k.change.id, k.waiver.expiresAt]));
 	const label = (id) => targets.find((t) => t.id === id)?.label ?? id;
 	return /* @__PURE__ */ jsxs("section", {
@@ -1050,7 +1052,7 @@ function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone =
 								max: 80
 							}) : "none proposed"
 						}),
-						/* @__PURE__ */ jsx("td", { children: material.has(c.id) ? "Yes, material" : unreadable.has(c.id) ? "No, it could not be read, so there is nothing to judge" : quiet.has(c.id) ? `No, kept quiet by you until ${formatDate(quiet.get(c.id), timeZone)}` : "No, not material" })
+						/* @__PURE__ */ jsx("td", { children: material.has(c.id) ? "Yes, material" : unreadable.has(c.id) ? "No, it could not be read, so there is nothing to judge" : already.has(c.id) ? "No, already sent to the Judge tonight" : quiet.has(c.id) ? `No, kept quiet by you until ${formatDate(quiet.get(c.id), timeZone)}` : "No, not material" })
 					] }, c.id)) })]
 				})
 			})
@@ -2492,6 +2494,7 @@ function VigilPage({ api, now = () => /* @__PURE__ */ new Date() }) {
 		timeZone: tz
 	});
 	const lastFailed = !doc?.demo && doc?.round?.status === "failed";
+	const closedNight = !doc?.demo ? history.find((r) => r.closed && r.night === history[0]?.night) ?? null : null;
 	const failLine = lastFailed ? [...doc?.nightlog ?? []].reverse().find((e) => e.level === "error" && e.roundId === doc?.round?.id)?.text : null;
 	async function pressRun() {
 		setBusy(true);
@@ -2606,6 +2609,28 @@ function VigilPage({ api, now = () => /* @__PURE__ */ new Date() }) {
 					" ",
 					failLine ?? "The night log has the reason.",
 					" Check the Sexton command in the settings, then run the rounds again."
+				] }), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: "sv-btn sv-btn-small",
+					onClick: pressRun,
+					disabled: run.disabled,
+					children: run.label
+				})]
+			}) : null,
+			closedNight ? /* @__PURE__ */ jsxs("div", {
+				className: "sv-banner sv-banner-warn",
+				role: "status",
+				children: [/* @__PURE__ */ jsxs("p", { children: [
+					/* @__PURE__ */ jsxs("strong", { children: [
+						"Night ",
+						closedNight.night,
+						" could not be read."
+					] }),
+					" It was tried ",
+					closedNight.attempt ?? 3,
+					" times on different hours. ",
+					closedNight.unreadable?.length ? `${closedNight.unreadable.join(", ")} could not be read.` : "",
+					" No more tries are made tonight, and the next night starts fresh. You can still run the rounds now."
 				] }), /* @__PURE__ */ jsx("button", {
 					type: "button",
 					className: "sv-btn sv-btn-small",

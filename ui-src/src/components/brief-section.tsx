@@ -22,6 +22,7 @@ export interface BriefSectionProps {
 }
 
 function roundLabel(r: HistoryRound): string {
+  if (r.closed) return "could not be read";
   if (!r.brief) return r.status === "failed" ? "failed" : "no brief";
   if (r.brief.kind === "first-look") return "first look";
   const a = r.brief.verdicts.alarm ?? 0;

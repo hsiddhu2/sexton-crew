@@ -79,6 +79,7 @@ export interface ChangesDoc {
   readonly material?: readonly string[];
   readonly keptQuiet?: readonly KeptQuiet[];
   readonly unreadable?: readonly string[];
+  readonly alreadyJudged?: readonly string[];
 }
 
 export interface BriefEntry {
@@ -162,6 +163,9 @@ export interface HistoryRound {
   readonly status?: string;
   readonly endedAt?: string;
   readonly lateMinutes?: number;
+  readonly attempt?: number | null;
+  readonly closed?: boolean;
+  readonly unreadable?: readonly string[];
   readonly brief: { readonly kind: string; readonly verdicts: Readonly<Record<string, number>> } | null;
 }
 

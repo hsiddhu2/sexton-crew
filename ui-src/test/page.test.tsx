@@ -240,6 +240,19 @@ describe("the page out of Demo mode", () => {
     expect(screen.getByText("No, it could not be read, so there is nothing to judge")).toBeTruthy();
   });
 
+  it("says a night is closed as could not be read after its attempts, and keeps the run button", async () => {
+    const history = [
+      { id: "2026-11-28-3", night: "2026-11-28", trigger: "retry", status: "partial", attempt: 3, closed: true, unreadable: ["hsiddhu2/sexton-demo"], brief: { kind: "quiet", verdicts: {} } },
+      { id: "2026-11-28-2", night: "2026-11-28", trigger: "retry", status: "partial", attempt: 2, closed: false, unreadable: ["hsiddhu2/sexton-demo"], brief: { kind: "quiet", verdicts: {} } },
+      { id: "2026-11-28-1", night: "2026-11-28", trigger: "scheduled", status: "partial", attempt: 1, closed: false, unreadable: ["hsiddhu2/sexton-demo"], brief: { kind: "quiet", verdicts: {} } },
+    ];
+    await renderWith(live({ history: history as unknown as StateDoc["history"], brief: { night: "2026-11-28", roundId: "2026-11-28-3", kind: "quiet", writtenBy: "template", entries: [], summary: "s" } as unknown as StateDoc["brief"] }));
+    const banner = screen.getByText(/Night 2026-11-28 could not be read\./).closest("div")!;
+    expect(banner.textContent).toMatch(/tried 3 times on different hours\. hsiddhu2\/sexton-demo could not be read\. No more tries are made tonight/);
+    expect(within(banner).getByRole("button", { name: "Run tonight's rounds now" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /round 3, could not be read/ })).toBeTruthy();
+  });
+
   it("names a repository that could not be read and says what the owner can do", async () => {
     const target = { id: "repo-hsiddhu2-sexton-demo", kind: "repository", label: "hsiddhu2/sexton-demo", status: "unavailable", reason: "the scan did not finish in 300 seconds", reasonKind: "timeout", packages: [] };
     await renderWith(live({ targets: [target] as unknown as StateDoc["targets"] }));

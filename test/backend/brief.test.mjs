@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { buildBrief, intakeBriefs, judgeTimeouts, promoteBatch, wordCount, MAX_BRIEF_BYTES, JUDGE_TIMEOUT_MS } from "../../backend/server.mjs";
-import { rng, pick, tmpData, ctxFor, stage, snapshotFor } from "./helpers.mjs";
+import { rng, pick, tmpData, ctxFor, stage, snapshotFor, standardFiles } from "./helpers.mjs";
 
 const ID = "2026-11-28-1";
 const NIGHT = "2026-11-28";
@@ -311,4 +311,22 @@ test("what could not be read is kept beside the Judge's entries, never judged, a
   assert.equal(unreadableProblem([{ ...item, reason: "x".repeat(201) }]), "an unreadable item has no short reason and time");
   const template = { kind: "quiet", writtenBy: "template", entries: [], summary: "s", firstLook: [], unreadable: [{ ...item, kind: "advisory-added" }], night: "2026-11-29" };
   assert.throws(() => templateBriefProblem(template, "2026-11-29"), /unknown kind/);
+});
+
+test("the state document says how many times a night was tried and whether it was closed as could not be read", async () => {
+  const { handle, promoteAll, writeAtomic } = await import("../../backend/server.mjs");
+  const data = tmpData();
+  const ctx = ctxFor(data);
+  await writeAtomic(fs.promises, path.join(data, "config", "config.json"), JSON.stringify({ demoMode: false }));
+  const id = "2026-11-28-3";
+  const files = standardFiles(id);
+  const unread = { id: "repo-hsiddhu2-sexton-demo", kind: "repository", label: "hsiddhu2/sexton-demo", status: "unavailable", reason: "the scan did not finish in 300 seconds", reasonKind: "timeout", packages: [] };
+  files["snapshot.json"] = { ...snapshotFor(id, "partial", [unread]), round: { ...snapshotFor(id).round, trigger: "retry", status: "partial", attempt: 3, closed: true } };
+  files["brief.json"] = { schema: 1, kind: "quiet", night: "2026-11-28", roundId: id, writtenBy: "template", entries: [], summary: "s", firstLook: [], keptQuiet: [], leftOut: 0, unreadable: [], notes: [] };
+  stage(data, id, files);
+  await promoteAll(ctx);
+  const state = JSON.parse((await handle(ctx, { method: "GET", url: "/api/state", headers: { host: "127.0.0.1:4000" }, body: "" })).body);
+  const round = state.history.find((r) => r.id === id);
+  assert.deepEqual([round.attempt, round.closed, round.unreadable], [3, true, ["hsiddhu2/sexton-demo"]]);
+  fs.rmSync(data, { recursive: true, force: true });
 });

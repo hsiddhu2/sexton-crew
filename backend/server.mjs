@@ -1010,6 +1010,9 @@ export async function roundHistory(ctx, limit = 30) {
       status: snap.round && snap.round.status,
       endedAt: snap.round && snap.round.endedAt,
       lateMinutes: (snap.round && snap.round.lateMinutes) || 0,
+      attempt: (snap.round && Number.isInteger(snap.round.attempt) && snap.round.attempt) || null,
+      closed: !!(snap.round && snap.round.closed === true),
+      unreadable: (snap.targets || []).filter((t) => t.status !== "ok").map((t) => t.label).slice(0, 20),
       brief: brief ? { kind: brief.kind || "quiet", verdicts } : null,
     });
   }

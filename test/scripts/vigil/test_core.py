@@ -329,8 +329,18 @@ class DueTest(unittest.TestCase):
             return True
         local = now.astimezone(ZoneInfo(tz))
         night = local.date().isoformat()
-        done = any(x["night"] == night and x["trigger"] != "manual" and x["status"] in ("complete", "late-complete") for x in rounds)
-        return local.hour >= hour and not done and not lock
+        if local.hour < hour or lock:
+            return False
+        tried = [x for x in rounds if x["night"] == night and x["trigger"] in ("scheduled", "retry")]
+        if any(x["status"] in ("complete", "late-complete") or (x["status"] == "partial" and x["unreadable"] == 0) for x in tried):
+            return False
+        if len(tried) >= 3:
+            return False
+        for x in tried:
+            at = datetime.fromisoformat(x["startedAt"].replace("Z", "+00:00")).astimezone(ZoneInfo(tz))
+            if (at.date(), at.hour) >= (local.date(), local.hour):
+                return False
+        return True
 
     def test_p9_due_matches_the_rule(self):
         r = gen.rng(91)
@@ -339,30 +349,54 @@ class DueTest(unittest.TestCase):
             now = datetime(2026, 11, 1, tzinfo=timezone.utc) + timedelta(minutes=r.randint(0, 60 * 24 * 40))
             tz = r.choice(zones)
             local_night = now.astimezone(ZoneInfo(tz)).date().isoformat()
-            rounds = [
-                {"night": r.choice([local_night, "2026-10-01"]), "trigger": r.choice(["scheduled", "manual"]), "status": r.choice(["complete", "partial", "failed", "late-complete"])}
-                for _ in range(r.randint(0, 3))
-            ]
+            rounds = []
+            for _ in range(r.randint(0, 4)):
+                started = now - timedelta(minutes=r.randint(0, 600))
+                night = started.astimezone(ZoneInfo(tz)).date().isoformat() if r.random() < 0.8 else "2026-10-01"
+                rounds.append({"night": night, "trigger": r.choice(["scheduled", "retry", "manual"]), "status": r.choice(["complete", "partial", "failed", "late-complete"]), "unreadable": r.choice([0, 1]), "startedAt": started.strftime("%Y-%m-%dT%H:%M:%SZ")})
             args = (now, tz, r.randint(0, 23), rounds, r.random() < 0.3, r.random() < 0.2)
-            self.assertEqual(due.due(*args).due, self.oracle(*args))
+            self.assertEqual(due.due(*args).due, self.oracle(*args), (args, local_night))
             self.assertEqual(due.due(*args), due.due(*args))
 
-    def test_p9_a_night_gets_at_most_one_complete_scheduled_round(self):
+    def test_p9_a_night_gets_at_most_three_scheduled_attempts_and_one_that_reads_everything(self):
         r = gen.rng(92)
         for _ in range(gen.RUNS):
             tz = r.choice(["UTC", "Europe/London", "America/New_York"])
             hour = r.randint(0, 23)
-            rounds, counts = [], {}
+            rounds = []
             start = datetime(2026, 11, 1, tzinfo=timezone.utc)
             for step in range(24 * 6):
-                now = start + timedelta(hours=step)
+                now = start + timedelta(hours=step, minutes=r.randint(0, 50))
                 decision = due.due(now, tz, hour, rounds, False, False)
                 if decision.due and r.random() < 0.85:
-                    status = "complete" if r.random() < 0.8 else "partial"
-                    rounds.append({"night": decision.night, "trigger": "scheduled", "status": status})
-                    if status == "complete":
-                        counts[decision.night] = counts.get(decision.night, 0) + 1
-            self.assertTrue(all(n <= 1 for n in counts.values()))
+                    status = r.choice(["complete", "partial", "failed"])
+                    rounds.append({"night": decision.night, "trigger": decision.trigger, "status": status, "unreadable": 0 if status == "complete" else r.choice([0, 1, 1]), "startedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ")})
+            nights = {x["night"] for x in rounds}
+            for night in nights:
+                tried = [x for x in rounds if x["night"] == night]
+                self.assertLessEqual(len(tried), 3)
+                self.assertLessEqual(sum(1 for x in tried if due.settled(x)), 1)
+                self.assertEqual([x["trigger"] for x in tried], ["scheduled"] + ["retry"] * (len(tried) - 1))
+
+    def test_three_failing_hours_give_three_attempts_and_then_none(self):
+        rounds = []
+        triggers = []
+        for hour in range(6, 14):
+            now = datetime(2026, 11, 28, hour, 5, tzinfo=timezone.utc)
+            d = due.due(now, "UTC", 6, rounds, False, False)
+            if d.due:
+                triggers.append((hour, d.trigger, d.attempt))
+                rounds.append({"night": d.night, "trigger": d.trigger, "status": "failed", "unreadable": 1, "startedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ")})
+        self.assertEqual(triggers, [(6, "scheduled", 1), (7, "retry", 2), (8, "retry", 3)])
+        closed = due.due(datetime(2026, 11, 28, 9, 5, tzinfo=timezone.utc), "UTC", 6, rounds, False, False)
+        self.assertEqual((closed.due, closed.closed), (False, True))
+        self.assertTrue(due.due(datetime(2026, 11, 28, 9, 5, tzinfo=timezone.utc), "UTC", 6, rounds, False, True).due, "the run button still works")
+        self.assertEqual(due.due(datetime(2026, 11, 29, 6, 5, tzinfo=timezone.utc), "UTC", 6, rounds, False, False).trigger, "scheduled", "the next night starts fresh")
+
+    def test_a_retry_waits_for_a_later_hour(self):
+        rounds = [{"night": "2026-11-28", "trigger": "scheduled", "status": "partial", "unreadable": 1, "startedAt": "2026-11-28T06:05:00Z"}]
+        self.assertFalse(due.due(datetime(2026, 11, 28, 6, 50, tzinfo=timezone.utc), "UTC", 6, rounds, False, False).due)
+        self.assertTrue(due.due(datetime(2026, 11, 28, 7, 0, tzinfo=timezone.utc), "UTC", 6, rounds, False, False).due)
 
     def test_a_request_marker_makes_a_manual_round_and_is_due_before_the_hour(self):
         d = due.due(datetime(2026, 11, 28, 1, 0, tzinfo=timezone.utc), "UTC", 6, [], False, True)

@@ -99,7 +99,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 #### Acceptance Criteria
 
 1. THE app SHALL register a job that makes no model call, as a `script` cron with `strict_schedule: true`. THE job SHALL use no `agent` field. THE job SHALL take its time zone and hour from the configuration (Requirement 3.1), not from the manifest.
-2. THE job SHALL run hourly and SHALL start a Round only when a Round is due: the local time is at or after the configured hour and no completed Round exists for today's Night (Requirement 13).
+2. THE job SHALL run hourly and SHALL start a Round only when a Round is due: the local time is at or after the configured hour and no scheduled attempt has read every Target of today's Night (Requirement 13).
 3. WHEN a Round starts, THE job SHALL scan each Target in turn, SHALL write the Scan output and the Snapshot to the Staging folder, and SHALL ask the Writer to promote them.
 4. THE job SHALL hold a lock so that two Rounds never run at once and SHALL release it on every exit path.
 5. THE job SHALL finish within its `timeout_secs`, set to 1500, and SHALL write what it finished before the limit with the Round status "partial". Its own `timeout` SHALL be 1495, because Kiro Crew needs `timeout_secs` to be at least `timeout` plus 5 seconds.
@@ -107,6 +107,8 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 7. THE job SHALL write a Night log line for each Round with its Night, start and end time, Targets scanned, Changes found, Material changes and whether the Judge was woken.
 8. THE job SHALL make no model call, SHALL send no content of a repository to anything other than Sexton, and SHALL make no network call except those Sexton and `npm view` make.
 9. WHEN the owner presses the run button (Requirement 11), THE job SHALL run a Round regardless of the due rule and SHALL mark it "manual".
+10. IF a scheduled Round fails or leaves a Target unread, THEN THE job SHALL try the Night again at most 2 more times, each on a later hour, and SHALL mark each try "retry" with its attempt number. A retry SHALL scan only the Targets not read by an earlier attempt that Night and SHALL carry the others over unchanged. After the third attempt THE job SHALL close the Night as "could not be read", SHALL say so in the Night log and SHALL run nothing more for it. THE page SHALL say the Night is closed. The next Night SHALL start fresh.
+11. THE job SHALL NOT send a Change to the Judge twice in one Night. A Change already in a judge input of that Night SHALL be left out and counted in the Night log.
 
 ### Requirement 6: Snapshots and comparison (Tier 1)
 
@@ -229,7 +231,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 #### Acceptance Criteria
 
 1. THE app SHALL NOT assume that Kiro Crew replays a missed run. Kiro Crew does not.
-2. WHEN the hourly job fires after the configured hour and no completed Round exists for the current Night, THE job SHALL run the Round then (a catch-up) and SHALL mark it "late" with the minutes late.
+2. WHEN the hourly job fires after the configured hour and the current Night is neither settled nor closed (Requirement 5.10), THE job SHALL run the Round then (a catch-up) and SHALL mark it "late" with the minutes late.
 3. WHEN the page opens and the latest complete Round is older than 26 hours, THE page SHALL show "Last rounds: <age> ago. The machine may have been asleep." and the run button.
 4. WHEN a Night has no Round at all, THE Night log SHALL show that Night as "missed" and SHALL NOT fill it with an invented entry.
 5. THE app SHALL say in the README that rounds need the Kiro Crew gateway to be running and that `kirocrew service install` keeps it running, and SHALL NOT install the service itself.
