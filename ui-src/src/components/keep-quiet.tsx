@@ -30,11 +30,11 @@ function QuietForm({ change, api, now, onDone }: { readonly change: Change; read
         }
       }}
     >
-      <label>
+      <label className="sv-field">
         Your reason (1 to 300 characters)
         <textarea value={reason} maxLength={300} required onChange={(e) => setReason(e.target.value)} />
       </label>
-      <label>
+      <label className="sv-field">
         Keep it quiet until
         <input type="date" value={until} min={min} max={max} required onChange={(e) => setUntil(e.target.value)} />
       </label>

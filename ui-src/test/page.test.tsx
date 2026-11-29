@@ -249,6 +249,8 @@ describe("the page out of Demo mode", () => {
     expect(screen.getByText("Nothing is kept quiet.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Keep left-pad quiet" }));
     const form = screen.getByRole("form", { name: "Keep left-pad quiet" });
+    // Seen on a real gateway on 29 Nov 2026: without the field style the reason box was nearly invisible.
+    for (const field of [within(form).getByLabelText(/Your reason/), within(form).getByLabelText(/Keep it quiet until/)]) expect(field.closest("label")?.className).toBe("sv-field");
     fireEvent.change(within(form).getByLabelText(/Your reason/), { target: { value: "Known." } });
     fireEvent.change(within(form).getByLabelText(/Keep it quiet until/), { target: { value: "2026-12-05" } });
     await act(async () => {

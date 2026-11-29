@@ -1119,20 +1119,26 @@ function QuietForm({ change, api, now, onDone }) {
 			}
 		},
 		children: [
-			/* @__PURE__ */ jsxs("label", { children: ["Your reason (1 to 300 characters)", /* @__PURE__ */ jsx("textarea", {
-				value: reason,
-				maxLength: 300,
-				required: true,
-				onChange: (e) => setReason(e.target.value)
-			})] }),
-			/* @__PURE__ */ jsxs("label", { children: ["Keep it quiet until", /* @__PURE__ */ jsx("input", {
-				type: "date",
-				value: until,
-				min,
-				max,
-				required: true,
-				onChange: (e) => setUntil(e.target.value)
-			})] }),
+			/* @__PURE__ */ jsxs("label", {
+				className: "sv-field",
+				children: ["Your reason (1 to 300 characters)", /* @__PURE__ */ jsx("textarea", {
+					value: reason,
+					maxLength: 300,
+					required: true,
+					onChange: (e) => setReason(e.target.value)
+				})]
+			}),
+			/* @__PURE__ */ jsxs("label", {
+				className: "sv-field",
+				children: ["Keep it quiet until", /* @__PURE__ */ jsx("input", {
+					type: "date",
+					value: until,
+					min,
+					max,
+					required: true,
+					onChange: (e) => setUntil(e.target.value)
+				})]
+			}),
 			/* @__PURE__ */ jsxs("div", {
 				className: "sv-step-nav",
 				children: [/* @__PURE__ */ jsx("button", {
