@@ -179,7 +179,9 @@ describe("the page out of Demo mode", () => {
         quiet = [{ id: "0123456789abcdef", package: "left-pad", target: "repo-demo", kind: "state-changed", reason: "Known.", expiresAt: "2026-12-05T00:00:00Z" }];
         return quiet[0];
       },
-      "DELETE /apps/sexton-vigil/api/waiver/0123456789abcdef": () => {
+      "DELETE /apps/sexton-vigil/api/waiver/0123456789abcdef": (init?: RequestInit) => {
+        // The Writer refuses a write without a JSON content type. Seen on a real gateway on 29 Nov 2026.
+        expect((init?.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
         quiet = [];
         return { removed: "0123456789abcdef" };
       },

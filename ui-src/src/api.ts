@@ -54,7 +54,7 @@ export function createApi(transport: Transport) {
     requestRounds: () => call<{ demo?: boolean; requested: boolean; started?: boolean; reason?: string | null; round?: DemoRound }>("/rounds/request", json("POST", {})),
     replay: (slug: string) => call<ReplayFile>(`/replay/${encodeURIComponent(slug)}`),
     keepQuiet: (changeId: string, reason: string, expiresAt: string) => call<QuietItem>("/waiver", json("POST", { changeId, reason, expiresAt })),
-    stopQuiet: (id: string) => call<{ removed: string }>(`/waiver/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    stopQuiet: (id: string) => call<{ removed: string }>(`/waiver/${encodeURIComponent(id)}`, json("DELETE", {})),
     fool: () => call<FoolResult>("/fool", json("POST", {})),
     runReplay: (slug: string) => call<ReplayRun>(`/replay/${encodeURIComponent(slug)}/run`, json("POST", {})),
     replayRun: (slug: string, runId: string) => call<ReplayRun>(`/replay/${encodeURIComponent(slug)}/run/${encodeURIComponent(runId)}`),

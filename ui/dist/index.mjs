@@ -56,7 +56,7 @@ function createApi(transport) {
 			reason,
 			expiresAt
 		})),
-		stopQuiet: (id) => call(`/waiver/${encodeURIComponent(id)}`, { method: "DELETE" }),
+		stopQuiet: (id) => call(`/waiver/${encodeURIComponent(id)}`, json("DELETE", {})),
 		fool: () => call("/fool", json("POST", {})),
 		runReplay: (slug) => call(`/replay/${encodeURIComponent(slug)}/run`, json("POST", {})),
 		replayRun: (slug, runId) => call(`/replay/${encodeURIComponent(slug)}/run/${encodeURIComponent(runId)}`),
