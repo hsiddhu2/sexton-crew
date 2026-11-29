@@ -3,11 +3,14 @@ import { kindText, VERDICT_LOOK } from "../logic/state-look";
 import { Icon } from "./icon";
 import { OutsideText } from "./outside-text";
 import { SourceTime } from "./source-time";
+import { useTargetName } from "./target-names";
 
 // One judged change: verdict in words, package, target, what changed, the Judge's reason and the proof. Requirement 9.1.
 export function BriefEntryCard({ entry, timeZone }: { readonly entry: BriefEntry; readonly timeZone: string }) {
   const look = VERDICT_LOOK[entry.verdict] ?? VERDICT_LOOK["not-judged"];
-  const change = `${kindText(entry.kind)}${entry.from || entry.to ? `: ${entry.from ?? "none"} to ${entry.to ?? "none"}` : ""}`;
+  const targetName = useTargetName()(entry.target, entry.targetLabel);
+  const whole = entry.kind === "target-unavailable";
+  const change = whole ? "could not be read tonight" : `${kindText(entry.kind)}${entry.from || entry.to ? `: ${entry.from ?? "none"} to ${entry.to ?? "none"}` : ""}`;
   return (
     <article className={`sv-entry sv-entry-${entry.verdict}`} aria-label={`${look.label}: ${entry.package}`}>
       <div className="sv-entry-top">
@@ -16,10 +19,10 @@ export function BriefEntryCard({ entry, timeZone }: { readonly entry: BriefEntry
           {look.label}
         </span>
         <span className="sv-entry-pkg">
-          <OutsideText value={entry.package} max={200} />
+          <OutsideText value={whole ? targetName : entry.package} max={200} />
         </span>
         <span className="sv-note">
-          in <OutsideText value={entry.target} max={100} />, {change}
+          {whole ? change : <>in <OutsideText value={targetName} max={200} />, {change}</>}
         </span>
       </div>
       <p className="sv-entry-reason">

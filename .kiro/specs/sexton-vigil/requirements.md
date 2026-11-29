@@ -160,6 +160,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 9. THE Judge's reasons and summary SHALL say what each Verdict rests on (the signal, what it shows, its source and its time). THE Judge's prompt SHALL tell it never to mention its own instructions.
 10. THE page SHALL offer "Try to fool it": one action that sends a prepared false Brief for the current Round to the Writer's Brief checks. THE page SHALL show that it was refused and the reason for each failed check. THE false Brief SHALL never be stored as a Brief and SHALL never be shown as one.
 11. THE page SHALL show each false entry as one short block: what it claimed in words (the package, the change and the verdict it gave), then "Refused:" and each failed check in plain words. It SHALL show a change id only when the entry names no change that was sent. "Nothing was stored." SHALL stand on its own line.
+12. WHEN the newest Round sent no change on a package to the Judge, "Try to fool it" SHALL use the newest Round that did and SHALL say so in plain words. WHEN no Round did, it SHALL say so and the false Brief SHALL only judge a change that was never sent.
 
 ### Requirement 9: The morning Brief (Tier 1)
 
@@ -192,6 +193,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 8. THE page SHALL render Outside text as text, never as markup, and SHALL cut any single string at 500 characters with a visible mark.
 9. THE page SHALL work in a 960 px wide window and in a 360 px wide column (the side panel).
 10. EVERY time the page shows SHALL name its zone. A real Round's times SHALL be in the owner's configured zone. Every time on a Replay screen SHALL be in UTC, because recorded history is told in UTC.
+11. THE page SHALL show a Target by its name, owner/name for a repository and "Workspace" for the Workspace target, and never by its internal id. A Target that could not be read SHALL be said in plain words, as "<name> could not be read tonight", never as a change "from ok to unavailable".
 
 ### Requirement 11: Run tonight's rounds now (Tier 1)
 
@@ -276,6 +278,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 5. THE page SHALL list active Waivers with reason and expiry and SHALL let the owner remove one.
 6. THE Waiver store SHALL be in the `config` folder, written only by the Writer on a request from the app's page, and SHALL NOT be writable by any agent.
 7. THE page and the Brief SHALL describe a Waiver in plain words, "kept quiet by you until <date>", and SHALL NOT show the word "waiver". The word stays in this spec.
+8. THE page SHALL offer to keep a change quiet only for a Material change on a package, never for a Target that could not be read.
 
 ### Requirement 17: Crew surfaces (Tier 2)
 

@@ -58,6 +58,7 @@ export interface ChangeSignal {
 export interface Change {
   readonly id: string;
   readonly target: string;
+  readonly targetLabel?: string | null;
   readonly targetKind?: string;
   readonly package: string;
   readonly kind: string;
@@ -85,6 +86,7 @@ export interface ChangesDoc {
 export interface BriefEntry {
   readonly changeId: string;
   readonly target: string;
+  readonly targetLabel?: string | null;
   readonly package: string;
   readonly kind: string;
   readonly from?: string | null;
@@ -285,6 +287,9 @@ export interface FoolResult {
   readonly night: string;
   readonly refused: boolean;
   readonly stored: false;
+  readonly latestRoundId?: string;
+  readonly usedOlder?: boolean;
+  readonly noPackageChange?: boolean;
   readonly demo?: boolean;
-  readonly entries: readonly { readonly changeId: string; readonly package?: string | null; readonly target?: string | null; readonly kind?: string | null; readonly from?: string | null; readonly to?: string | null; readonly verdict: string; readonly sourceUrl: string; readonly fetchedAt: string; readonly problems: readonly string[] }[];
+  readonly entries: readonly { readonly changeId: string; readonly package?: string | null; readonly target?: string | null; readonly targetLabel?: string | null; readonly kind?: string | null; readonly from?: string | null; readonly to?: string | null; readonly verdict: string; readonly sourceUrl: string; readonly fetchedAt: string; readonly problems: readonly string[] }[];
 }

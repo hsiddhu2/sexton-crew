@@ -221,6 +221,7 @@
       "state": "Possessed",
       "target": "replay-keyv",
       "targetKind": "repository",
+      "targetLabel": "keyv, recorded registry history",
       "to": "6.0.0",
       "triage": {
         "reach": 0,
@@ -294,6 +295,7 @@
       "state": "Possessed",
       "target": "replay-keyv",
       "targetKind": "repository",
+      "targetLabel": "keyv, recorded registry history",
       "to": "Possessed",
       "triage": {
         "reach": 0,
@@ -362,6 +364,7 @@
       "state": "Possessed",
       "target": "replay-keyv",
       "targetKind": "repository",
+      "targetLabel": "keyv, recorded registry history",
       "to": "6.0.0",
       "triage": {
         "reach": 0,
@@ -399,6 +402,7 @@
       {
         "changeId": "f3c93eea4f9a60023c64395e71a4f48262a3b2736c58e9dc7c0c29d959d10dbe",
         "target": "replay-keyv",
+        "targetLabel": "keyv, recorded registry history",
         "package": "keyv",
         "kind": "new-install-script",
         "from": "5.6.0",
@@ -412,6 +416,7 @@
       {
         "changeId": "26cec8d5403ab17befd567b681b092d238d6ae93d13f3a3d0a26334f6031f738",
         "target": "replay-keyv",
+        "targetLabel": "keyv, recorded registry history",
         "package": "keyv",
         "kind": "state-changed",
         "from": "Alive",

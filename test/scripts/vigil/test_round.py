@@ -69,6 +69,8 @@ class FirstAndQuietRounds(Setup):
         self.assertTrue(os.path.exists(os.path.join(self.data, "snapshots", "brief-2026-11-27-1.json")))
         text = " ".join(l["text"] for l in read_log(self.data))
         self.assertIn("first look, nothing to compare", text)
+        self.assertIn("hsiddhu2/sexton-demo: first look", text)
+        self.assertNotIn("repo-hsiddhu2-sexton-demo", text)
         self.assertIn("Judge: not woken", text)
 
     def test_the_round_line_names_no_clock_time_only_how_long_it_took(self):
@@ -309,7 +311,7 @@ class Failures(Setup):
         out = self.run_at(NIGHT2)
         self.assertTrue(out["woke"])
         judge_input = jload(os.path.join(self.data, "evidence", "2026-11-28-1", "judge-input.json"))
-        self.assertEqual([(c["target"], c["kind"]) for c in judge_input["changes"]], [("repo-example-owner-second", "state-changed")])
+        self.assertEqual([(c["target"], c["targetLabel"], c["kind"]) for c in judge_input["changes"]], [("repo-example-owner-second", "example-owner/second", "state-changed")])
         self.assertEqual([(u["label"], u["kind"]) for u in judge_input["unreadable"]], [("hsiddhu2/sexton-demo", "target-unavailable")])
 
     def test_the_writer_not_running_leaves_the_files_and_starts_no_second_round(self):

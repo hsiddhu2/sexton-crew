@@ -55,6 +55,7 @@ def _make(target, package, kind, frm, to, *, severity=None, names=None):
     return {
         "id": change_id(target["id"], package["name"], kind, frm, to),
         "target": target["id"],
+        "targetLabel": target.get("label", target["id"]),
         "targetKind": target["kind"],
         "package": package["name"],
         "kind": kind,
@@ -74,6 +75,7 @@ def _target_unavailable_change(old_target, new_target, scan_time):
     return {
         "id": change_id(new_target["id"], "*", "target-unavailable", frm, to),
         "target": new_target["id"],
+        "targetLabel": new_target.get("label", new_target["id"]),
         "targetKind": new_target["kind"],
         "package": "*",
         "kind": "target-unavailable",
@@ -185,10 +187,10 @@ def compare(new, history):
         found = baseline_for(history, target["id"], new["round"]["id"])
         if found is None:
             if target["status"] == "ok":
-                notes.append("%s: first look, nothing to compare." % target["id"])
+                notes.append("%s: first look, nothing to compare." % target.get("label", target["id"]))
             continue
         item, old_target = found
         if latest_id is not None and item["round"]["id"] != latest_id:
-            notes.append("%s: compared with the round of %s, because no later complete round could read this target." % (target["id"], item["night"]))
+            notes.append("%s: compared with the round of %s, because no later complete round could read it." % (target.get("label", target["id"]), item["night"]))
         changes.extend(diff_target(old_target, target, scan_time))
     return sorted(changes, key=lambda c: (c["target"], c["package"], c["kind"], c["id"])), notes

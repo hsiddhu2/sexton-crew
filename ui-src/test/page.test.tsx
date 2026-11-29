@@ -253,6 +253,32 @@ describe("the page out of Demo mode", () => {
     expect(screen.getByRole("button", { name: /round 3, could not be read/ })).toBeTruthy();
   });
 
+  it("shows a repository as owner/name everywhere, gives a whole target plain words and offers no Keep quiet on it", async () => {
+    const target = { id: "repo-hsiddhu2-sexton-demo", kind: "repository", label: "hsiddhu2/sexton-demo", status: "ok", packages: [] };
+    const whole = { id: "w".repeat(64), target: target.id, package: "*", kind: "target-unavailable", from: "ok", to: "unavailable", signals: [] };
+    const real = { id: "r".repeat(64), target: target.id, package: "node-sass", kind: "state-changed", from: "Alive", to: "Dead", state: "Dead", signals: [] };
+    const brief = { night: "2026-11-28", roundId: "2026-11-28-1", kind: "judged", writtenBy: "judge", entries: [
+      { changeId: real.id, target: target.id, package: "node-sass", kind: "state-changed", from: "Alive", to: "Dead", verdict: "watch", reason: "r", signal: "deprecated", sourceUrl: "https://registry.npmjs.org/node-sass", fetchedAt: "2026-11-28T06:00:00Z" },
+      { changeId: whole.id, target: target.id, package: "*", kind: "target-unavailable", from: "ok", to: "unavailable", verdict: "not-judged", reason: "The Judge gave no usable entry for this change.", signal: null, sourceUrl: null, fetchedAt: null },
+    ], summary: "s" };
+    await renderWith(live({ targets: [target] as unknown as StateDoc["targets"], brief: brief as unknown as StateDoc["brief"], changes: { changes: [whole, real], material: [whole.id, real.id] } as unknown as StateDoc["changes"], history: [{ id: "2026-11-28-1", night: "2026-11-28", status: "partial", brief: { kind: "judged", verdicts: {} } }] as unknown as StateDoc["history"] }));
+    expect(document.body.textContent).not.toContain("repo-hsiddhu2-sexton-demo");
+    expect(document.body.textContent).not.toContain("ok to unavailable");
+    expect(screen.getAllByText(/hsiddhu2\/sexton-demo could not be read tonight/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("button", { name: "Keep node-sass quiet" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Keep * quiet" })).toBeNull();
+  });
+
+  it("says when the false Brief lies about an older round because the newest sent no change on a package", async () => {
+    const result = { roundId: "2026-11-28-1", latestRoundId: "2026-11-28-2", usedOlder: true, noPackageChange: false, night: "2026-11-28", refused: true, stored: false, entries: [{ changeId: "a".repeat(64), package: "left-pad", target: "repo-x", targetLabel: "x/y", kind: "state-changed", from: "Alive", to: "Dead", verdict: "ignore", sourceUrl: "s", fetchedAt: "t", problems: ["An entry proof did not match a readable signal of the evidence."] }] };
+    const brief = { night: "2026-11-28", roundId: "2026-11-28-2", kind: "quiet", writtenBy: "template", entries: [], summary: "s" };
+    await renderWith(live({ brief: brief as unknown as StateDoc["brief"], history: [{ id: "2026-11-28-2", night: "2026-11-28", status: "complete", brief: { kind: "quiet", verdicts: {} } }] as unknown as StateDoc["history"] }), { "POST /apps/sexton-vigil/api/fool": result });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send a false Brief to the checks" }));
+    });
+    expect(await screen.findByText(/The newest round, 2026-11-28-2, sent no change on a package to the Judge\. So the false Brief lies about round 2026-11-28-1, the newest round that did\./)).toBeTruthy();
+  });
+
   it("names a repository that could not be read and says what the owner can do", async () => {
     const target = { id: "repo-hsiddhu2-sexton-demo", kind: "repository", label: "hsiddhu2/sexton-demo", status: "unavailable", reason: "the scan did not finish in 300 seconds", reasonKind: "timeout", packages: [] };
     await renderWith(live({ targets: [target] as unknown as StateDoc["targets"] }));

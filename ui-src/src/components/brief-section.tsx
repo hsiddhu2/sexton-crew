@@ -10,6 +10,7 @@ import { FirstLook } from "./first-look";
 import { Icon } from "./icon";
 import { OutsideText } from "./outside-text";
 import { unreadableAdvice } from "../logic/unreadable";
+import { useTargetName } from "./target-names";
 
 export interface BriefSectionProps {
   readonly brief: Brief | null;
@@ -85,6 +86,7 @@ export const BriefSection = forwardRef<HTMLHeadingElement, BriefSectionProps>(fu
 function BriefBody({ brief, timeZone }: { readonly brief: Brief; readonly timeZone: string }) {
   const kind = briefKind(brief);
   const { groups, keptQuiet } = groupBrief(brief);
+  const targetName = useTargetName();
   return (
     <>
       <p className="sv-meta">
@@ -141,7 +143,7 @@ function BriefBody({ brief, timeZone }: { readonly brief: Brief; readonly timeZo
                 <strong>
                   <OutsideText value={k.change.package} max={200} />
                 </strong>{" "}
-                in <OutsideText value={k.change.target} max={100} />, {kindText(k.change.kind)}. Kept quiet by you until {formatDate(k.waiver.expiresAt, timeZone)}. Your reason: <OutsideText value={k.waiver.reason} max={300} />
+                in <OutsideText value={targetName(k.change.target, k.change.targetLabel)} max={200} />, {kindText(k.change.kind)}. Kept quiet by you until {formatDate(k.waiver.expiresAt, timeZone)}. Your reason: <OutsideText value={k.waiver.reason} max={300} />
               </li>
             ))}
           </ul>

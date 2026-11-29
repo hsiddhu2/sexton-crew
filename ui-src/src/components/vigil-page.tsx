@@ -16,6 +16,7 @@ import { Icon } from "./icon";
 import { NightLogSection } from "./night-log-section";
 import { ReplaysSection } from "./replays-section";
 import { SettingsSection } from "./settings-section";
+import { TargetNames } from "./target-names";
 
 export const REFRESH_MS = 5000;
 
@@ -109,7 +110,9 @@ export function VigilPage({ api, now = () => new Date() }: { readonly api: Api; 
   const shownBrief = picked?.brief ?? doc?.brief ?? null;
   const focusSettings = () => settingsHeading.current?.focus();
 
+  const names = new Map((doc?.targets ?? []).map((t) => [t.id, t.kind === "workspace" ? "Workspace" : t.label] as const));
   return (
+    <TargetNames.Provider value={names}>
     <div className="sv-root">
       <style>{PALETTE_CSS + STYLES}</style>
       <header className="sv-hero">
@@ -266,5 +269,6 @@ export function VigilPage({ api, now = () => new Date() }: { readonly api: Api; 
         </p>
       ) : null}
     </div>
+    </TargetNames.Provider>
   );
 }

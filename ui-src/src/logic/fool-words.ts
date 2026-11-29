@@ -9,7 +9,7 @@ export function claimText(e: FoolEntry): string {
   if (!e.package) return `It judged a change that was never sent, id ${e.changeId.slice(0, 12)}. ${verdict}`;
   const span = e.from || e.to ? ` from ${e.from ?? "none"} to ${e.to ?? "none"}` : "";
   // "*" stands for a whole Target, such as a repository whose scan could not be read.
-  const subject = e.package === "*" ? `the whole target ${e.target ?? "that was scanned"}` : e.package;
+  const subject = e.package === "*" ? `the whole target ${e.targetLabel ?? e.target ?? "that was scanned"}` : e.package;
   return `It judged ${subject}: ${kindText(e.kind ?? "").toLowerCase()}${span}. ${verdict}`;
 }
 

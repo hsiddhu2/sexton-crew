@@ -474,7 +474,7 @@ export function buildBrief({ judgeInput, candidate, now, writtenBy, reason, reco
     const remedy = change.remedy && typeof change.remedy === "object" ? change.remedy : null;
     // The safe version always comes from the evidence, never from the Judge's text.
     const safe = remedy && typeof remedy.safeVersion === "string" ? { safeVersion: remedy.safeVersion, remedySummary: typeof remedy.summary === "string" ? remedy.summary.slice(0, 300) : null } : {};
-    const base = { changeId: change.id, target: change.target, package: change.package, kind: change.kind, from: change.from ?? null, to: change.to ?? null, ...safe };
+    const base = { changeId: change.id, target: change.target, ...(typeof change.targetLabel === "string" ? { targetLabel: change.targetLabel.slice(0, 200) } : {}), package: change.package, kind: change.kind, from: change.from ?? null, to: change.to ?? null, ...safe };
     const good = accepted.get(change.id);
     if (good) {
       return { ...base, verdict: good.verdict, reason: good.reason, signal: good.signal, sourceUrl: good.sourceUrl, fetchedAt: good.fetchedAt };
@@ -570,7 +570,7 @@ export function foolCheck(judgeInput) {
     if (!problems.length) accepted.set(raw.changeId, raw);
     // The change the entry claims to judge, in words the page can show. A change that was never sent has none.
     const change = byId.get(raw.changeId);
-    const claim = change ? { package: change.package, target: change.target, kind: change.kind, from: change.from ?? null, to: change.to ?? null } : { package: null, target: null, kind: null, from: null, to: null };
+    const claim = change ? { package: change.package, target: change.target, targetLabel: change.targetLabel ?? null, kind: change.kind, from: change.from ?? null, to: change.to ?? null } : { package: null, target: null, targetLabel: null, kind: null, from: null, to: null };
     return { changeId: raw.changeId, ...claim, verdict: raw.verdict, sourceUrl: raw.sourceUrl, fetchedAt: raw.fetchedAt, problems };
   });
   return { roundId: judgeInput.roundId, night: judgeInput.night, refused: accepted.size === 0, stored: false, entries };
@@ -586,10 +586,15 @@ async function currentJudgeInput(ctx) {
   const ids = (await listDir(ctx.fsp, ctx.lay.evidence)).filter((n) => BATCH_ID.test(n) && !n.startsWith("log-")).sort(compareIds);
   const latest = ids[ids.length - 1];
   if (!latest) return null;
-  const input = await readJson(ctx.fsp, path.join(ctx.lay.evidence, latest, "judge-input.json"), null);
-  if (input) return { demo: false, ...input, roundId: input.roundId || latest };
+  // The false Brief needs a real change on a package to lie about. When the newest Round sent none, the newest
+  // Round that did is used, and the page says so (Requirement 8.12).
+  for (const id of [...ids].reverse()) {
+    const input = await readJson(ctx.fsp, path.join(ctx.lay.evidence, id, "judge-input.json"), null);
+    const real = input && Array.isArray(input.changes) ? input.changes.filter((c) => c && c.package !== "*" && !UNREADABLE_KINDS.includes(c.kind)) : [];
+    if (real.length) return { demo: false, ...input, changes: real, roundId: input.roundId || id, latestRoundId: latest, usedOlder: id !== latest };
+  }
   const snapshot = await readJson(ctx.fsp, path.join(ctx.lay.snapshots, `snapshot-${latest}.json`), null);
-  return { demo: false, night: snapshot ? snapshot.night : latest.slice(0, 10), roundId: latest, changes: [] };
+  return { demo: false, night: snapshot ? snapshot.night : latest.slice(0, 10), roundId: latest, latestRoundId: latest, usedOlder: false, changes: [] };
 }
 
 // A Brief that arrives after the Round's Brief was stored is moved aside and logged once.
@@ -1182,7 +1187,7 @@ export async function handle(ctx, req) {
     if (method === "POST" && route === "/fool") {
       const input = await currentJudgeInput(ctx);
       if (!input) return reply(404, { error: "There is no round yet. Run tonight's rounds first." });
-      return reply(200, { ...foolCheck(input), demo: input.demo, label: input.demo ? "Demo data" : undefined });
+      return reply(200, { ...foolCheck(input), demo: input.demo, label: input.demo ? "Demo data" : undefined, latestRoundId: input.latestRoundId || input.roundId, usedOlder: !!input.usedOlder, noPackageChange: !input.changes.length });
     }
     if (method === "POST" && route === "/rounds/request") {
       const { config } = await loadConfig(ctx);

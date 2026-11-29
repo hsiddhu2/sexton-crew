@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, forwardRef, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useAppApi } from "@kirocrew/app-sdk";
 import { CircleCheck, CircleHelp, Clock, Eye, Flame, Ghost, Hourglass, Info, Moon, Play, Siren, Skull, Sprout, TriangleAlert } from "lucide-react";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
@@ -551,10 +551,26 @@ function SourceTime({ source, fetchedAt, timeZone }) {
 		})
 	] });
 }
+// src/components/target-names.tsx
+var TargetNames = createContext(/* @__PURE__ */ new Map());
+function nameOfTarget(id, label, names) {
+	if (label) return label;
+	const known = names.get(id);
+	if (known) return known;
+	if (id === "workspace") return "Workspace";
+	return id;
+}
+function useTargetName() {
+	const names = useContext(TargetNames);
+	return (id, label) => nameOfTarget(id, label, names);
+}
+var UNREADABLE_KINDS = /* @__PURE__ */ new Set(["target-unavailable", "package-unavailable"]);
 // src/components/brief-entry.tsx
 function BriefEntryCard({ entry, timeZone }) {
 	const look = VERDICT_LOOK[entry.verdict] ?? VERDICT_LOOK["not-judged"];
-	const change = `${kindText(entry.kind)}${entry.from || entry.to ? `: ${entry.from ?? "none"} to ${entry.to ?? "none"}` : ""}`;
+	const targetName = useTargetName()(entry.target, entry.targetLabel);
+	const whole = entry.kind === "target-unavailable";
+	const change = whole ? "could not be read tonight" : `${kindText(entry.kind)}${entry.from || entry.to ? `: ${entry.from ?? "none"} to ${entry.to ?? "none"}` : ""}`;
 	return /* @__PURE__ */ jsxs("article", {
 		className: `sv-entry sv-entry-${entry.verdict}`,
 		"aria-label": `${look.label}: ${entry.package}`,
@@ -572,21 +588,21 @@ function BriefEntryCard({ entry, timeZone }) {
 					/* @__PURE__ */ jsx("span", {
 						className: "sv-entry-pkg",
 						children: /* @__PURE__ */ jsx(OutsideText, {
-							value: entry.package,
+							value: whole ? targetName : entry.package,
 							max: 200
 						})
 					}),
-					/* @__PURE__ */ jsxs("span", {
+					/* @__PURE__ */ jsx("span", {
 						className: "sv-note",
-						children: [
+						children: whole ? change : /* @__PURE__ */ jsxs(Fragment, { children: [
 							"in ",
 							/* @__PURE__ */ jsx(OutsideText, {
-								value: entry.target,
-								max: 100
+								value: targetName,
+								max: 200
 							}),
 							", ",
 							change
-						]
+						] })
 					})
 				]
 			}),
@@ -813,6 +829,7 @@ var BriefSection = forwardRef(function BriefSection({ brief, demo, timeZone, nig
 function BriefBody({ brief, timeZone }) {
 	const kind = briefKind(brief);
 	const { groups, keptQuiet } = groupBrief(brief);
+	const targetName = useTargetName();
 	return /* @__PURE__ */ jsxs(Fragment, { children: [
 		/* @__PURE__ */ jsxs("p", {
 			className: "sv-meta",
@@ -924,8 +941,8 @@ function BriefBody({ brief, timeZone }) {
 					" ",
 					"in ",
 					/* @__PURE__ */ jsx(OutsideText, {
-						value: k.change.target,
-						max: 100
+						value: targetName(k.change.target, k.change.targetLabel),
+						max: 200
 					}),
 					", ",
 					kindText(k.change.kind),
@@ -963,7 +980,7 @@ function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone =
 	const unreadable = new Set(doc.unreadable ?? []);
 	const already = new Set(doc.alreadyJudged ?? []);
 	const quiet = new Map((doc.keptQuiet ?? []).map((k) => [k.change.id, k.waiver.expiresAt]));
-	const label = (id) => targets.find((t) => t.id === id)?.label ?? id;
+	const label = (id, given) => given || (targets.find((t) => t.id === id)?.kind === "workspace" ? "Workspace" : targets.find((t) => t.id === id)?.label) || (id === "workspace" ? "Workspace" : id);
 	return /* @__PURE__ */ jsxs("section", {
 		className: "sv-section",
 		"aria-labelledby": "sv-changes",
@@ -1021,25 +1038,25 @@ function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone =
 							children: "Sent to the Judge"
 						})
 					] }) }), /* @__PURE__ */ jsx("tbody", { children: doc.changes.map((c) => /* @__PURE__ */ jsxs("tr", { children: [
-						/* @__PURE__ */ jsx("td", { children: /* @__PURE__ */ jsx(OutsideText, {
+						/* @__PURE__ */ jsx("td", { children: c.package === "*" ? "the whole target" : /* @__PURE__ */ jsx(OutsideText, {
 							value: c.package,
 							max: 200
 						}) }),
 						/* @__PURE__ */ jsx("td", { children: /* @__PURE__ */ jsx(OutsideText, {
-							value: label(c.target),
-							max: 100
+							value: label(c.target, c.targetLabel),
+							max: 200
 						}) }),
-						/* @__PURE__ */ jsx("td", { children: kindText(c.kind) }),
+						/* @__PURE__ */ jsx("td", { children: c.kind === "target-unavailable" ? `${label(c.target, c.targetLabel)} could not be read tonight` : kindText(c.kind) }),
 						/* @__PURE__ */ jsx("td", {
 							className: "sv-mono",
-							children: /* @__PURE__ */ jsx(OutsideText, {
+							children: c.kind === "target-unavailable" ? "" : /* @__PURE__ */ jsx(OutsideText, {
 								value: c.from ?? "none",
 								max: 80
 							})
 						}),
 						/* @__PURE__ */ jsx("td", {
 							className: "sv-mono",
-							children: /* @__PURE__ */ jsx(OutsideText, {
+							children: c.kind === "target-unavailable" ? "" : /* @__PURE__ */ jsx(OutsideText, {
 								value: c.to ?? "none",
 								max: 80
 							})
@@ -1064,7 +1081,7 @@ function claimText(e) {
 	const verdict = `It gave the verdict "${e.verdict}".`;
 	if (!e.package) return `It judged a change that was never sent, id ${e.changeId.slice(0, 12)}. ${verdict}`;
 	const span = e.from || e.to ? ` from ${e.from ?? "none"} to ${e.to ?? "none"}` : "";
-	return `It judged ${e.package === "*" ? `the whole target ${e.target ?? "that was scanned"}` : e.package}: ${kindText(e.kind ?? "").toLowerCase()}${span}. ${verdict}`;
+	return `It judged ${e.package === "*" ? `the whole target ${e.targetLabel ?? e.target ?? "that was scanned"}` : e.package}: ${kindText(e.kind ?? "").toLowerCase()}${span}. ${verdict}`;
 }
 function plainProblem(problem, e) {
 	switch (problem) {
@@ -1116,7 +1133,19 @@ function FoolBox({ api }) {
 				children: [
 					/* @__PURE__ */ jsx("p", { children: /* @__PURE__ */ jsx("strong", { children: result.refused ? "Refused." : "Not all of it was refused." }) }),
 					/* @__PURE__ */ jsx("p", { children: /* @__PURE__ */ jsx("strong", { children: "Nothing was stored." }) }),
-					/* @__PURE__ */ jsxs("p", {
+					result.noPackageChange ? /* @__PURE__ */ jsx("p", {
+						className: "sv-meta",
+						children: "No round has sent a change on a package to the Judge yet, so the false Brief only judges a change that was never sent."
+					}) : result.usedOlder ? /* @__PURE__ */ jsxs("p", {
+						className: "sv-meta",
+						children: [
+							"The newest round, ",
+							result.latestRoundId,
+							", sent no change on a package to the Judge. So the false Brief lies about round ",
+							result.roundId,
+							", the newest round that did."
+						]
+					}) : /* @__PURE__ */ jsxs("p", {
 						className: "sv-meta",
 						children: [
 							"The false Brief was written for round ",
@@ -1214,7 +1243,8 @@ function KeepQuiet({ api, doc, timeZone, onChanged }) {
 	const [open, setOpen] = useState(null);
 	const [problem, setProblem] = useState(null);
 	const material = new Set(doc.changes?.material ?? []);
-	const changes = (doc.changes?.changes ?? []).filter((c) => material.has(c.id));
+	const changes = (doc.changes?.changes ?? []).filter((c) => material.has(c.id) && c.package !== "*" && !UNREADABLE_KINDS.has(c.kind));
+	const targetName = useTargetName();
 	const quiet = doc.quiet ?? [];
 	const now = new Date(doc.now);
 	return /* @__PURE__ */ jsxs("div", {
@@ -1239,8 +1269,8 @@ function KeepQuiet({ api, doc, timeZone, onChanged }) {
 					" ",
 					"in ",
 					/* @__PURE__ */ jsx(OutsideText, {
-						value: c.target,
-						max: 100
+						value: targetName(c.target, c.targetLabel),
+						max: 200
 					}),
 					", ",
 					kindText(c.kind),
@@ -1282,8 +1312,8 @@ function KeepQuiet({ api, doc, timeZone, onChanged }) {
 					" ",
 					"in ",
 					/* @__PURE__ */ jsx(OutsideText, {
-						value: w.target,
-						max: 100
+						value: targetName(w.target),
+						max: 200
 					}),
 					", ",
 					kindText(w.kind),
@@ -2528,238 +2558,242 @@ function VigilPage({ api, now = () => /* @__PURE__ */ new Date() }) {
 	}
 	const shownBrief = picked?.brief ?? doc?.brief ?? null;
 	const focusSettings = () => settingsHeading.current?.focus();
-	return /* @__PURE__ */ jsxs("div", {
-		className: "sv-root",
-		children: [
-			/* @__PURE__ */ jsx("style", { children: PALETTE_CSS + STYLES }),
-			/* @__PURE__ */ jsxs("header", {
-				className: "sv-hero",
-				children: [/* @__PURE__ */ jsx("div", {
-					className: "sv-moon",
-					"aria-hidden": "true"
-				}), /* @__PURE__ */ jsxs("div", {
-					className: "sv-hero-row",
-					children: [/* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("h1", {
-						className: "sv-title",
-						children: "Sexton Vigil"
-					}), /* @__PURE__ */ jsx("p", {
-						className: "sv-sub",
-						children: "A night watch over the npm packages your repositories and your agents run."
-					})] }), /* @__PURE__ */ jsxs("div", {
-						className: "sv-run",
-						children: [/* @__PURE__ */ jsxs("button", {
-							type: "button",
-							className: "sv-btn sv-btn-primary",
-							disabled: run.disabled || !doc || !!doc.configProblem,
-							onClick: pressRun,
-							children: [/* @__PURE__ */ jsx(Icon, { name: run.disabled ? "Clock" : "Play" }), run.label]
-						}), /* @__PURE__ */ jsx("span", {
-							className: "sv-run-status",
-							role: "status",
-							children: runNote ?? run.status ?? ""
+	const names = new Map((doc?.targets ?? []).map((t) => [t.id, t.kind === "workspace" ? "Workspace" : t.label]));
+	return /* @__PURE__ */ jsx(TargetNames.Provider, {
+		value: names,
+		children: /* @__PURE__ */ jsxs("div", {
+			className: "sv-root",
+			children: [
+				/* @__PURE__ */ jsx("style", { children: PALETTE_CSS + STYLES }),
+				/* @__PURE__ */ jsxs("header", {
+					className: "sv-hero",
+					children: [/* @__PURE__ */ jsx("div", {
+						className: "sv-moon",
+						"aria-hidden": "true"
+					}), /* @__PURE__ */ jsxs("div", {
+						className: "sv-hero-row",
+						children: [/* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("h1", {
+							className: "sv-title",
+							children: "Sexton Vigil"
+						}), /* @__PURE__ */ jsx("p", {
+							className: "sv-sub",
+							children: "A night watch over the npm packages your repositories and your agents run."
+						})] }), /* @__PURE__ */ jsxs("div", {
+							className: "sv-run",
+							children: [/* @__PURE__ */ jsxs("button", {
+								type: "button",
+								className: "sv-btn sv-btn-primary",
+								disabled: run.disabled || !doc || !!doc.configProblem,
+								onClick: pressRun,
+								children: [/* @__PURE__ */ jsx(Icon, { name: run.disabled ? "Clock" : "Play" }), run.label]
+							}), /* @__PURE__ */ jsx("span", {
+								className: "sv-run-status",
+								role: "status",
+								children: runNote ?? run.status ?? ""
+							})]
 						})]
 					})]
-				})]
-			}),
-			problem ? /* @__PURE__ */ jsxs("div", {
-				className: "sv-banner sv-banner-error",
-				role: "alert",
-				children: [/* @__PURE__ */ jsx("p", { children: problem }), /* @__PURE__ */ jsx("button", {
-					type: "button",
-					className: "sv-btn sv-btn-small",
-					onClick: () => void load(),
-					children: "Try again"
-				})]
-			}) : null,
-			doc?.demo ? /* @__PURE__ */ jsxs("div", {
-				className: "sv-banner sv-banner-demo",
-				children: [/* @__PURE__ */ jsxs("p", { children: [/* @__PURE__ */ jsx("strong", { children: "Demo data." }), " Everything below is seeded. Nothing here is live, and nothing leaves this machine."] }), /* @__PURE__ */ jsx("button", {
-					type: "button",
-					className: "sv-btn sv-btn-small",
-					onClick: focusSettings,
-					children: "Go to the settings to leave Demo mode"
-				})]
-			}) : null,
-			doc?.configProblem ? /* @__PURE__ */ jsxs("div", {
-				className: "sv-banner sv-banner-error",
-				role: "alert",
-				children: [/* @__PURE__ */ jsxs("p", { children: ["The settings could not be read: ", doc.configProblem.join(" ")] }), /* @__PURE__ */ jsx("button", {
-					type: "button",
-					className: "sv-btn sv-btn-small",
-					onClick: focusSettings,
-					children: "Go to the settings and save them again"
-				})]
-			}) : null,
-			stale ? /* @__PURE__ */ jsxs("div", {
-				className: "sv-banner sv-banner-warn",
-				role: "status",
-				children: [/* @__PURE__ */ jsx("p", { children: stale }), /* @__PURE__ */ jsx("button", {
-					type: "button",
-					className: "sv-btn sv-btn-small",
-					onClick: pressRun,
-					disabled: run.disabled,
-					children: run.label
-				})]
-			}) : null,
-			lastFailed ? /* @__PURE__ */ jsxs("div", {
-				className: "sv-banner sv-banner-error",
-				role: "alert",
-				children: [/* @__PURE__ */ jsxs("p", { children: [
-					/* @__PURE__ */ jsx("strong", { children: "The last round failed." }),
-					" ",
-					failLine ?? "The night log has the reason.",
-					" Check the Sexton command in the settings, then run the rounds again."
-				] }), /* @__PURE__ */ jsx("button", {
-					type: "button",
-					className: "sv-btn sv-btn-small",
-					onClick: pressRun,
-					disabled: run.disabled,
-					children: run.label
-				})]
-			}) : null,
-			closedNight ? /* @__PURE__ */ jsxs("div", {
-				className: "sv-banner sv-banner-warn",
-				role: "status",
-				children: [/* @__PURE__ */ jsxs("p", { children: [
-					/* @__PURE__ */ jsxs("strong", { children: [
-						"Night ",
-						closedNight.night,
-						" could not be read."
-					] }),
-					" It was tried ",
-					closedNight.attempt ?? 3,
-					" times on different hours. ",
-					closedNight.unreadable?.length ? `${closedNight.unreadable.join(", ")} could not be read.` : "",
-					" No more tries are made tonight, and the next night starts fresh. You can still run the rounds now."
-				] }), /* @__PURE__ */ jsx("button", {
-					type: "button",
-					className: "sv-btn sv-btn-small",
-					onClick: pressRun,
-					disabled: run.disabled,
-					children: run.label
-				})]
-			}) : null,
-			doc && !doc.demo && doc.next && !doc.history?.length ? /* @__PURE__ */ jsxs("div", {
-				className: "sv-banner sv-banner-warn",
-				children: [/* @__PURE__ */ jsx("p", { children: doc.next }), /* @__PURE__ */ jsx("button", {
-					type: "button",
-					className: "sv-btn sv-btn-small",
-					onClick: doc.next.startsWith("Run") ? pressRun : focusSettings,
-					children: doc.next.startsWith("Run") ? run.label : "Go to the settings"
-				})]
-			}) : null,
-			doc?.judging && !doc.demo ? /* @__PURE__ */ jsx("div", {
-				className: "sv-banner sv-banner-warn",
-				role: "status",
-				children: /* @__PURE__ */ jsxs("p", { children: [
-					"The Judge is reading the changes of round ",
-					doc.judging.roundId,
-					", woken ",
-					formatTime(doc.judging.wokenAt, tz),
-					". The Brief below is from the round before. The changes and the graves are from round ",
-					doc.judging.roundId,
-					"."
-				] })
-			}) : null,
-			demoRound ? /* @__PURE__ */ jsxs("section", {
-				className: "sv-section",
-				"aria-labelledby": "sv-demo-round",
-				children: [
-					/* @__PURE__ */ jsxs("div", {
-						className: "sv-section-head",
-						children: [/* @__PURE__ */ jsx("h2", {
-							className: "sv-h2",
-							id: "sv-demo-round",
-							children: "A seeded round"
-						}), /* @__PURE__ */ jsx("span", {
-							className: "sv-demo-tag",
-							children: "Demo data"
-						})]
-					}),
-					/* @__PURE__ */ jsx("ol", { children: demoRound.steps.map((s, i) => /* @__PURE__ */ jsxs("li", { children: [
-						/* @__PURE__ */ jsxs("time", { children: [s.at, " UTC"] }),
-						" ",
-						s.text
-					] }, i)) }),
-					/* @__PURE__ */ jsx("button", {
+				}),
+				problem ? /* @__PURE__ */ jsxs("div", {
+					className: "sv-banner sv-banner-error",
+					role: "alert",
+					children: [/* @__PURE__ */ jsx("p", { children: problem }), /* @__PURE__ */ jsx("button", {
 						type: "button",
 						className: "sv-btn sv-btn-small",
-						onClick: () => setDemoRound(null),
-						children: "Close the seeded round"
+						onClick: () => void load(),
+						children: "Try again"
+					})]
+				}) : null,
+				doc?.demo ? /* @__PURE__ */ jsxs("div", {
+					className: "sv-banner sv-banner-demo",
+					children: [/* @__PURE__ */ jsxs("p", { children: [/* @__PURE__ */ jsx("strong", { children: "Demo data." }), " Everything below is seeded. Nothing here is live, and nothing leaves this machine."] }), /* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: "sv-btn sv-btn-small",
+						onClick: focusSettings,
+						children: "Go to the settings to leave Demo mode"
+					})]
+				}) : null,
+				doc?.configProblem ? /* @__PURE__ */ jsxs("div", {
+					className: "sv-banner sv-banner-error",
+					role: "alert",
+					children: [/* @__PURE__ */ jsxs("p", { children: ["The settings could not be read: ", doc.configProblem.join(" ")] }), /* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: "sv-btn sv-btn-small",
+						onClick: focusSettings,
+						children: "Go to the settings and save them again"
+					})]
+				}) : null,
+				stale ? /* @__PURE__ */ jsxs("div", {
+					className: "sv-banner sv-banner-warn",
+					role: "status",
+					children: [/* @__PURE__ */ jsx("p", { children: stale }), /* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: "sv-btn sv-btn-small",
+						onClick: pressRun,
+						disabled: run.disabled,
+						children: run.label
+					})]
+				}) : null,
+				lastFailed ? /* @__PURE__ */ jsxs("div", {
+					className: "sv-banner sv-banner-error",
+					role: "alert",
+					children: [/* @__PURE__ */ jsxs("p", { children: [
+						/* @__PURE__ */ jsx("strong", { children: "The last round failed." }),
+						" ",
+						failLine ?? "The night log has the reason.",
+						" Check the Sexton command in the settings, then run the rounds again."
+					] }), /* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: "sv-btn sv-btn-small",
+						onClick: pressRun,
+						disabled: run.disabled,
+						children: run.label
+					})]
+				}) : null,
+				closedNight ? /* @__PURE__ */ jsxs("div", {
+					className: "sv-banner sv-banner-warn",
+					role: "status",
+					children: [/* @__PURE__ */ jsxs("p", { children: [
+						/* @__PURE__ */ jsxs("strong", { children: [
+							"Night ",
+							closedNight.night,
+							" could not be read."
+						] }),
+						" It was tried ",
+						closedNight.attempt ?? 3,
+						" times on different hours. ",
+						closedNight.unreadable?.length ? `${closedNight.unreadable.join(", ")} could not be read.` : "",
+						" No more tries are made tonight, and the next night starts fresh. You can still run the rounds now."
+					] }), /* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: "sv-btn sv-btn-small",
+						onClick: pressRun,
+						disabled: run.disabled,
+						children: run.label
+					})]
+				}) : null,
+				doc && !doc.demo && doc.next && !doc.history?.length ? /* @__PURE__ */ jsxs("div", {
+					className: "sv-banner sv-banner-warn",
+					children: [/* @__PURE__ */ jsx("p", { children: doc.next }), /* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: "sv-btn sv-btn-small",
+						onClick: doc.next.startsWith("Run") ? pressRun : focusSettings,
+						children: doc.next.startsWith("Run") ? run.label : "Go to the settings"
+					})]
+				}) : null,
+				doc?.judging && !doc.demo ? /* @__PURE__ */ jsx("div", {
+					className: "sv-banner sv-banner-warn",
+					role: "status",
+					children: /* @__PURE__ */ jsxs("p", { children: [
+						"The Judge is reading the changes of round ",
+						doc.judging.roundId,
+						", woken ",
+						formatTime(doc.judging.wokenAt, tz),
+						". The Brief below is from the round before. The changes and the graves are from round ",
+						doc.judging.roundId,
+						"."
+					] })
+				}) : null,
+				demoRound ? /* @__PURE__ */ jsxs("section", {
+					className: "sv-section",
+					"aria-labelledby": "sv-demo-round",
+					children: [
+						/* @__PURE__ */ jsxs("div", {
+							className: "sv-section-head",
+							children: [/* @__PURE__ */ jsx("h2", {
+								className: "sv-h2",
+								id: "sv-demo-round",
+								children: "A seeded round"
+							}), /* @__PURE__ */ jsx("span", {
+								className: "sv-demo-tag",
+								children: "Demo data"
+							})]
+						}),
+						/* @__PURE__ */ jsx("ol", { children: demoRound.steps.map((s, i) => /* @__PURE__ */ jsxs("li", { children: [
+							/* @__PURE__ */ jsxs("time", { children: [s.at, " UTC"] }),
+							" ",
+							s.text
+						] }, i)) }),
+						/* @__PURE__ */ jsx("button", {
+							type: "button",
+							className: "sv-btn sv-btn-small",
+							onClick: () => setDemoRound(null),
+							children: "Close the seeded round"
+						})
+					]
+				}) : null,
+				doc ? /* @__PURE__ */ jsxs(Fragment, { children: [
+					/* @__PURE__ */ jsx(BriefSection, {
+						ref: briefHeading,
+						brief: shownBrief,
+						demo: doc.demo,
+						timeZone: tz,
+						nights,
+						shownRound: picked?.round.id ?? shownBrief?.roundId ?? null,
+						onPickRound: async (round) => {
+							if (round.id === doc.brief?.roundId) {
+								setPicked(null);
+								return;
+							}
+							try {
+								const res = await api.roundBrief(round.id);
+								setPicked({
+									round,
+									brief: res.brief
+								});
+							} catch {
+								setPicked(null);
+							}
+						},
+						emptyAction: doc.demo ? null : {
+							label: run.label,
+							onPress: pressRun
+						}
+					}),
+					doc.brief ? /* @__PURE__ */ jsx(FoolBox, { api }) : null,
+					/* @__PURE__ */ jsx(ChangesSection, {
+						doc: doc.changes ?? { changes: [] },
+						targets: doc.targets ?? [],
+						demo: doc.demo,
+						firstNight,
+						olderShown: !!picked,
+						timeZone: tz
+					}),
+					/* @__PURE__ */ jsx(KeepQuiet, {
+						api,
+						doc,
+						timeZone: tz,
+						onChanged: load
+					}),
+					/* @__PURE__ */ jsx(GravesSection, {
+						targets: doc.targets ?? [],
+						changes: doc.changes?.changes ?? [],
+						demo: doc.demo,
+						timeZone: tz,
+						olderShown: !!picked
+					}),
+					/* @__PURE__ */ jsx(NightLogSection, {
+						entries: doc.nightlog ?? [],
+						nights,
+						demo: doc.demo,
+						timeZone: tz
+					}),
+					/* @__PURE__ */ jsx(ReplaysSection, {
+						replays: doc.replays ?? [],
+						api
+					}),
+					/* @__PURE__ */ jsx(SettingsSection, {
+						ref: settingsHeading,
+						config: doc.config,
+						onSave: save
 					})
-				]
-			}) : null,
-			doc ? /* @__PURE__ */ jsxs(Fragment, { children: [
-				/* @__PURE__ */ jsx(BriefSection, {
-					ref: briefHeading,
-					brief: shownBrief,
-					demo: doc.demo,
-					timeZone: tz,
-					nights,
-					shownRound: picked?.round.id ?? shownBrief?.roundId ?? null,
-					onPickRound: async (round) => {
-						if (round.id === doc.brief?.roundId) {
-							setPicked(null);
-							return;
-						}
-						try {
-							const res = await api.roundBrief(round.id);
-							setPicked({
-								round,
-								brief: res.brief
-							});
-						} catch {
-							setPicked(null);
-						}
-					},
-					emptyAction: doc.demo ? null : {
-						label: run.label,
-						onPress: pressRun
-					}
-				}),
-				doc.brief ? /* @__PURE__ */ jsx(FoolBox, { api }) : null,
-				/* @__PURE__ */ jsx(ChangesSection, {
-					doc: doc.changes ?? { changes: [] },
-					targets: doc.targets ?? [],
-					demo: doc.demo,
-					firstNight,
-					olderShown: !!picked,
-					timeZone: tz
-				}),
-				/* @__PURE__ */ jsx(KeepQuiet, {
-					api,
-					doc,
-					timeZone: tz,
-					onChanged: load
-				}),
-				/* @__PURE__ */ jsx(GravesSection, {
-					targets: doc.targets ?? [],
-					changes: doc.changes?.changes ?? [],
-					demo: doc.demo,
-					timeZone: tz,
-					olderShown: !!picked
-				}),
-				/* @__PURE__ */ jsx(NightLogSection, {
-					entries: doc.nightlog ?? [],
-					nights,
-					demo: doc.demo,
-					timeZone: tz
-				}),
-				/* @__PURE__ */ jsx(ReplaysSection, {
-					replays: doc.replays ?? [],
-					api
-				}),
-				/* @__PURE__ */ jsx(SettingsSection, {
-					ref: settingsHeading,
-					config: doc.config,
-					onSave: save
-				})
-			] }) : !problem ? /* @__PURE__ */ jsx("p", {
-				className: "sv-note",
-				role: "status",
-				children: "Reading the night log."
-			}) : null
-		]
+				] }) : !problem ? /* @__PURE__ */ jsx("p", {
+					className: "sv-note",
+					role: "status",
+					children: "Reading the night log."
+				}) : null
+			]
+		})
 	});
 }
 // src/index.tsx

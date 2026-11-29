@@ -5,6 +5,7 @@ import type { Change, StateDoc } from "../types";
 import { kindText } from "../logic/state-look";
 import { formatDate, localNight } from "../logic/time";
 import { OutsideText } from "./outside-text";
+import { UNREADABLE_KINDS, useTargetName } from "./target-names";
 
 export const DEMO_QUIET = "This is Demo data. Turn Demo mode off to keep a real change quiet.";
 const DAY = 24 * 60 * 60 * 1000;
@@ -60,7 +61,9 @@ export function KeepQuiet({ api, doc, timeZone, onChanged }: { readonly api: Api
   const [open, setOpen] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const material = new Set(doc.changes?.material ?? []);
-  const changes = (doc.changes?.changes ?? []).filter((c) => material.has(c.id));
+  // Keep quiet applies only to a change on a package. A target that could not be read is never offered.
+  const changes = (doc.changes?.changes ?? []).filter((c) => material.has(c.id) && c.package !== "*" && !UNREADABLE_KINDS.has(c.kind));
+  const targetName = useTargetName();
   const quiet = doc.quiet ?? [];
   const now = new Date(doc.now);
   return (
@@ -74,7 +77,7 @@ export function KeepQuiet({ api, doc, timeZone, onChanged }: { readonly api: Api
               <strong>
                 <OutsideText value={c.package} max={200} />
               </strong>{" "}
-              in <OutsideText value={c.target} max={100} />, {kindText(c.kind)}.{" "}
+              in <OutsideText value={targetName(c.target, c.targetLabel)} max={200} />, {kindText(c.kind)}.{" "}
               <button type="button" className="sv-btn sv-btn-small" disabled={doc.demo} onClick={() => setOpen(c.id)} aria-label={`Keep ${c.package} quiet`}>
                 Keep quiet
               </button>
@@ -103,7 +106,7 @@ export function KeepQuiet({ api, doc, timeZone, onChanged }: { readonly api: Api
               <strong>
                 <OutsideText value={w.package} max={200} />
               </strong>{" "}
-              in <OutsideText value={w.target} max={100} />, {kindText(w.kind)}. Kept quiet by you until {formatDate(w.expiresAt, timeZone)}. Your reason: <OutsideText value={w.reason} max={300} />{" "}
+              in <OutsideText value={targetName(w.target)} max={200} />, {kindText(w.kind)}. Kept quiet by you until {formatDate(w.expiresAt, timeZone)}. Your reason: <OutsideText value={w.reason} max={300} />{" "}
               <button
                 type="button"
                 className="sv-btn sv-btn-small"

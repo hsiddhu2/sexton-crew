@@ -39,7 +39,15 @@ export function FoolBox({ api }: { readonly api: Api }) {
           <p>
             <strong>Nothing was stored.</strong>
           </p>
-          <p className="sv-meta">The false Brief was written for round {result.roundId}.</p>
+          {result.noPackageChange ? (
+            <p className="sv-meta">No round has sent a change on a package to the Judge yet, so the false Brief only judges a change that was never sent.</p>
+          ) : result.usedOlder ? (
+            <p className="sv-meta">
+              The newest round, {result.latestRoundId}, sent no change on a package to the Judge. So the false Brief lies about round {result.roundId}, the newest round that did.
+            </p>
+          ) : (
+            <p className="sv-meta">The false Brief was written for round {result.roundId}.</p>
+          )}
           <ol>
             {result.entries.map((e, i) => (
               <li key={i} className="sv-fool-claim">

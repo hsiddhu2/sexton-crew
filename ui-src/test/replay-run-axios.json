@@ -110,6 +110,7 @@
       "state": "Possessed",
       "target": "replay-axios",
       "targetKind": "repository",
+      "targetLabel": "axios, recorded registry history",
       "to": "Possessed",
       "triage": {
         "reach": 0,
@@ -140,6 +141,7 @@
       "state": "Possessed",
       "target": "replay-axios",
       "targetKind": "repository",
+      "targetLabel": "axios, recorded registry history",
       "to": "1.14.1",
       "triage": {
         "reach": 0,
@@ -184,6 +186,7 @@
       {
         "changeId": "4441a964e135254cc323562e83ad90be6fbaae0596612f7af04f15348bd2e2c1",
         "target": "replay-axios",
+        "targetLabel": "axios, recorded registry history",
         "package": "axios",
         "kind": "state-changed",
         "from": "Alive",

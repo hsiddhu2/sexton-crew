@@ -154,6 +154,11 @@ Every task names the requirements it implements and its tier. Property tests car
   - Tests: P9 against an oracle, three failing hours give three attempts and then none, a retry waits for a later hour, a retry that succeeds closes the night and does not rescan what was read, no Change is sent to the Judge twice in one night by a retry or a manual Round, the state document and the page show a closed night.
   - _Requirements: 5.2, 5.10, 5.11_
 
+- [x] 30. Plain names on the screens of a night that could not be read (Tier 1)
+  - `targetLabel` on every Change and Brief entry, label-based Night log notes, one page helper for Target names, plain words for a whole Target that could not be read, no keep-quiet offer on it, and the fallback of "Try to fool it" to the newest Round with a change on a package.
+  - Tests: the Night log names the repository, the judge input carries the label, the page shows no internal id and no "ok to unavailable" and offers keep-quiet only on a package, the fool route falls back and says so, and the page says so.
+  - _Requirements: 8.12, 10.11, 16.8_
+
 ## Proof on Kiro Crew 0.13.1
 
 ### First runs (28 Nov 2026)

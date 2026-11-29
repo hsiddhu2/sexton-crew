@@ -79,3 +79,17 @@ test("with no round yet there is nothing to fool", async () => {
   assert.equal(res.status, 404);
   fs.rmSync(data, { recursive: true, force: true });
 });
+
+test("with no change on a package in the newest round, the false Brief uses the newest round that has one and says so", async () => {
+  const data = tmpData();
+  await realRound(data);
+  fs.mkdirSync(path.join(data, "evidence", "2026-11-28-2"), { recursive: true });
+  fs.writeFileSync(path.join(data, "snapshots", "snapshot-2026-11-28-2.json"), JSON.stringify({ night: "2026-11-28" }));
+  const out = JSON.parse((await handle(ctxFor(data), { method: "POST", url: "/api/fool", headers: local, body: "{}" })).body);
+  assert.deepEqual([out.roundId, out.latestRoundId, out.usedOlder, out.noPackageChange], ["2026-11-28-1", "2026-11-28-2", true, false]);
+  assert.equal(out.entries[0].package, "left-pad");
+  fs.rmSync(path.join(data, "evidence", "2026-11-28-1"), { recursive: true, force: true });
+  const none = JSON.parse((await handle(ctxFor(data), { method: "POST", url: "/api/fool", headers: local, body: "{}" })).body);
+  assert.deepEqual([none.refused, none.noPackageChange, none.entries.length], [true, true, 1]);
+  fs.rmSync(data, { recursive: true, force: true });
+});
