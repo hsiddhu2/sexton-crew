@@ -76,6 +76,21 @@ function formatTime(iso, timeZone) {
 		return date.toISOString().slice(0, 16).replace("T", " ") + " UTC";
 	}
 }
+function formatDate(iso, timeZone) {
+	if (!iso) return "a date that is unknown";
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return "a date that is unknown";
+	try {
+		return new Intl.DateTimeFormat("en-GB", {
+			timeZone,
+			day: "numeric",
+			month: "long",
+			year: "numeric"
+		}).format(date);
+	} catch {
+		return date.toISOString().slice(0, 10);
+	}
+}
 function formatAge(ms) {
 	if (!Number.isFinite(ms) || ms < 0) return "a moment";
 	const minutes = Math.floor(ms / 6e4);
@@ -819,9 +834,9 @@ function BriefBody({ brief, timeZone }) {
 					}),
 					", ",
 					kindText(k.change.kind),
-					". Waiver until ",
-					formatTime(k.waiver.expiresAt, timeZone),
-					": ",
+					". Kept quiet by you until ",
+					formatDate(k.waiver.expiresAt, timeZone),
+					". Your reason: ",
 					/* @__PURE__ */ jsx(OutsideText, {
 						value: k.waiver.reason,
 						max: 300
@@ -848,9 +863,9 @@ function BriefBody({ brief, timeZone }) {
 	] });
 }
 // src/components/changes-section.tsx
-function ChangesSection({ doc, targets, demo, firstNight, olderShown }) {
+function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone = "UTC" }) {
 	const material = new Set(doc.material ?? []);
-	const quiet = new Set((doc.keptQuiet ?? []).map((k) => k.change.id));
+	const quiet = new Map((doc.keptQuiet ?? []).map((k) => [k.change.id, k.waiver.expiresAt]));
 	const label = (id) => targets.find((t) => t.id === id)?.label ?? id;
 	return /* @__PURE__ */ jsxs("section", {
 		className: "sv-section",
@@ -929,7 +944,7 @@ function ChangesSection({ doc, targets, demo, firstNight, olderShown }) {
 							})
 						}),
 						/* @__PURE__ */ jsx("td", { children: c.state ? /* @__PURE__ */ jsx(StateChip, { state: c.state }) : null }),
-						/* @__PURE__ */ jsx("td", { children: material.has(c.id) ? "Yes, material" : quiet.has(c.id) ? "No, kept quiet by a waiver" : "No, not material" })
+						/* @__PURE__ */ jsx("td", { children: material.has(c.id) ? "Yes, material" : quiet.has(c.id) ? `No, kept quiet by you until ${formatDate(quiet.get(c.id), timeZone)}` : "No, not material" })
 					] }, c.id)) })]
 				})
 			})
@@ -2002,7 +2017,8 @@ function VigilPage({ api, now = () => /* @__PURE__ */ new Date() }) {
 					targets: doc.targets ?? [],
 					demo: doc.demo,
 					firstNight,
-					olderShown: !!picked
+					olderShown: !!picked,
+					timeZone: tz
 				}),
 				/* @__PURE__ */ jsx(GravesSection, {
 					targets: doc.targets ?? [],

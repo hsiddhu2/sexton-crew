@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Sexton Vigil is a Kiro Crew app with one job: each morning, tell the owner which npm dependency changed hands or behaviour overnight, prove why it matters, and have the safe fix waiting for approval.
+Sexton Vigil is a Kiro Crew app with one job: each morning, tell the owner which npm dependency changed hands or behaviour overnight, and prove why it matters. Preparing the fix as a pull request is Tier 2 (Requirement 15) and is not built yet.
 
 A scheduled job with no model call runs Sexton over the watched repositories and over the agent workspace's own supply chain (the npm packages behind MCP servers and installed Crew apps), stores a dated snapshot and compares it with the previous one. A judge agent is woken only when the comparison finds a change that matters. It returns alarm, watch or ignore for each such change and writes a morning brief. One page shows the result.
 
@@ -155,6 +155,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 6. THE app SHALL NOT declare `sexton-mcp` in `app.json` in Tier 1. Version 0.1.0 of `sexton-mcp` is on the npm registry, and a later tier MAY let the Judge use it for follow-up questions after approval.
 7. IF the Judge run fails or returns a Brief the app cannot read, THEN THE app SHALL show the Material changes with the Verdict "not judged" and SHALL say why in the Night log. THE app SHALL NOT invent a Verdict.
 8. THE app SHALL never lower a Verdict by itself. A Verdict "ignore" SHALL still be shown, collapsed, with its reason.
+9. THE Judge's reasons and summary SHALL say what each Verdict rests on (the signal, what it shows, its source and its time). THE Judge's prompt SHALL tell it never to mention its own instructions.
 
 ### Requirement 9: The morning Brief (Tier 1)
 
@@ -260,6 +261,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 4. A Waiver SHALL match only the package, Target and Change kind it was given for. A different Change kind on the same package SHALL NOT be waived.
 5. THE page SHALL list active Waivers with reason and expiry and SHALL let the owner remove one.
 6. THE Waiver store SHALL be in the `config` folder, written only by the Writer on a request from the app's page, and SHALL NOT be writable by any agent.
+7. THE page and the Brief SHALL describe a Waiver in plain words, "kept quiet by you until <date>", and SHALL NOT show the word "waiver". The word stays in this spec.
 
 ### Requirement 17: Crew surfaces (Tier 2)
 

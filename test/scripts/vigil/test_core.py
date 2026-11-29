@@ -271,6 +271,18 @@ class GateTest(unittest.TestCase):
         self.assertEqual((kept["reason"], kept["expiresAt"]), ("known", w["expiresAt"]))
 
 
+class KeptQuietWordsTest(unittest.TestCase):
+    def test_the_template_brief_says_kept_quiet_by_you_until_a_date_and_never_waiver(self):
+        kept = [{"change": {"package": "alpha"}, "waiver": {"reason": "known", "expiresAt": "2026-12-15T00:00:00Z"}}]
+        quiet = brief_template.quiet_brief("2026-11-28", "2026-11-28-2", {"status": "complete"}, {"packages": 1, "targets": 1}, "2026-11-27", kept)
+        first = brief_template.first_look_brief("2026-11-28", "2026-11-28-1", {"status": "complete"}, {}, [], [], kept)
+        for brief in (quiet, first):
+            self.assertIn("alpha is kept quiet by you until 2026-12-15.", brief["summary"])
+            self.assertNotIn("waiver", brief["summary"].lower())
+        many = [{"change": {"package": "p%d" % i}, "waiver": {"expiresAt": "2026-12-15T00:00:00Z"}} for i in range(7)]
+        self.assertIn("2 more are kept quiet by you.", brief_template.kept_quiet_text(many))
+
+
 class WaiverValidationTest(unittest.TestCase):
     def test_p15_reason_and_expiry_bounds(self):
         r = gen.rng(15)

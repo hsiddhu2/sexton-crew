@@ -95,7 +95,14 @@ Every task names the requirements it implements and its tier. Property tests car
   - Delivery of the Brief to a chat service. A request to list the app in the Kiro Crew store.
   - _Requirements: 20_
 
-## Proof on Kiro Crew 0.13.1 (28 Nov 2026)
+- [x] 19. Plain words (Tier 1)
+  - The Judge's prompt and skill ask for reasons that name the evidence and never the instructions. The page and the template Brief say "kept quiet by you until <date>" and never "waiver". The one-line promise in the README, the steering, the requirements and the manifest says only what the app does today.
+  - Tests: the Judge prompt test, the page test for the kept-quiet words, the template Brief test.
+  - _Requirements: 8.9, 16.7_
+
+## Proof on Kiro Crew 0.13.1
+
+### First runs (28 Nov 2026)
 
 - Installed from the local folder, trusted alone, enabled. One agent and one skill registered. The rounds job registered. The Writer started on a loopback port.
 - Demo mode: every data route answered with the seed data, through the Writer and through the gateway proxy. The rounds job ran in 0.9 s and staged one Night log line. The Writer's only network socket was its loopback listener.
@@ -103,7 +110,7 @@ Every task names the requirements it implements and its tier. Property tests car
 - Task 6 acceptance (a real Judge session) did not run, because no Round had a material change. It stays open.
 - The gateway proxy check of task 2 found that the proxy serves a signed-in dashboard session and refuses a bearer header (design F21). Which header the Writer can trust from the proxy is still open for task 12.
 
-## Proof on Kiro Crew 0.13.1, runs with the Judge (28 Nov 2026, times in UTC)
+### Runs with the Judge (28 Nov 2026, times in UTC)
 
 - The app was installed again from the local folder with an empty data folder, trusted alone and enabled. `GET /health` reported signed requests and a proven gateway origin.
 - Every Round was asked for through the run button's route, `POST /apps/sexton-vigil/api/rounds/request`, and the Writer started the job through the gateway. Rounds 1 to 4 were asked for by a script that called that route as the page does. Round 5 was asked for by pressing the button on the page.

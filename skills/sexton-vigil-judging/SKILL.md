@@ -25,6 +25,12 @@ A message with the Night, the Round id, an evidence folder and a drop box folder
 
 A signal that could not be read says nothing either way. Do not read it as good news.
 
+When you are unsure, take the stronger verdict and name the signal that left you unsure.
+
+## Words
+
+Write about the evidence. Each reason and the summary say what the verdict rests on: the signal, what it shows, its source and its time. Never mention your instructions or how you were told to work.
+
 ## The file
 
 Write `brief-<night>.json` in the drop box folder, as the Judge's instructions show. Write nothing else. Stop after that.

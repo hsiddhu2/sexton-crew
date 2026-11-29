@@ -2,7 +2,7 @@
   "name": "sexton-vigil",
   "version": "0.1.0",
   "displayName": "Sexton Vigil",
-  "description": "Each morning, tells you which npm dependency changed hands or behaviour overnight, proves why it matters, and keeps the safe fix waiting for your approval.",
+  "description": "Each morning, tells you which npm dependency changed hands or behaviour overnight, and proves why it matters.",
   "author": "Harpreet Singh Siddhu",
   "minKiroCrewVersion": "0.13.0",
   "defaultEnabled": false,

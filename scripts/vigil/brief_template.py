@@ -107,6 +107,14 @@ def _base(night, round_id, round_info, counts, kind, summary, kept_quiet, left_o
     }
 
 
+def kept_quiet_text(kept_quiet, shown=5):
+    """Plain words for the changes the owner keeps quiet. Requirement 16.7."""
+    parts = ["%s is kept quiet by you until %s." % (k["change"]["package"], str(k["waiver"].get("expiresAt", ""))[:10]) for k in kept_quiet[:shown]]
+    if len(kept_quiet) > shown:
+        parts.append("%d more are kept quiet by you." % (len(kept_quiet) - shown))
+    return " ".join(parts)
+
+
 def first_look_brief(night, round_id, round_info, counts, parts, compared_labels=(), kept_quiet=None, left_out=0):
     """The Brief of a Round in which at least one Target had no earlier Snapshot. It is never an all-clear."""
     lines = ["First look. This is the first round for %d target(s), so there is nothing to compare yet. Changes are reported from the next night." % len(parts)]
@@ -114,7 +122,7 @@ def first_look_brief(night, round_id, round_info, counts, parts, compared_labels
     if compared_labels:
         lines.append("Compared with the last round, nothing that matters changed in %s." % ", ".join(compared_labels))
     if kept_quiet:
-        lines.append("%d change(s) are kept quiet by a waiver." % len(kept_quiet))
+        lines.append(kept_quiet_text(kept_quiet))
     brief = _base(night, round_id, round_info, counts, "first-look", " ".join(lines), kept_quiet, left_out)
     brief["firstLook"] = list(parts[:MAX_PARTS])
     return brief
@@ -139,5 +147,5 @@ def quiet_brief(night, round_id, round_info, counts, baseline_night=None, kept_q
     else:
         text = "Quiet night. Nothing that matters changed%s in %d package(s) in %d target(s). %s" % (since, packages, targets, QUIET_LINE)
     if kept_quiet:
-        text += " %d change(s) are kept quiet by a waiver." % len(kept_quiet)
+        text += " " + kept_quiet_text(kept_quiet)
     return _base(night, round_id, round_info, counts, "quiet", text, kept_quiet, left_out)

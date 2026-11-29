@@ -238,7 +238,7 @@ export function VigilPage({ api, now = () => new Date() }: { readonly api: Api; 
             }}
             emptyAction={doc.demo ? null : { label: run.label, onPress: pressRun }}
           />
-          <ChangesSection doc={doc.changes ?? { changes: [] }} targets={doc.targets ?? []} demo={doc.demo} firstNight={firstNight} olderShown={!!picked} />
+          <ChangesSection doc={doc.changes ?? { changes: [] }} targets={doc.targets ?? []} demo={doc.demo} firstNight={firstNight} olderShown={!!picked} timeZone={tz} />
           <GravesSection targets={doc.targets ?? []} changes={doc.changes?.changes ?? []} demo={doc.demo} timeZone={tz} olderShown={!!picked} />
           <NightLogSection entries={doc.nightlog ?? []} nights={nights} demo={doc.demo} timeZone={tz} />
           <ReplaysSection replays={doc.replays ?? []} load={api.replay} />

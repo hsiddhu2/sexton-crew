@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Source of the Sexton Vigil page. Builds one ES module to ../ui/dist/index.mjs. The page is built in a later stage.",
+  "description": "Source of the Sexton Vigil page. Builds one ES module to ../ui/dist/index.mjs.",
   "scripts": {
     "build": "vite build",
     "test": "vitest --run",

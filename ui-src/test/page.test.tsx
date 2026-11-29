@@ -38,6 +38,13 @@ describe("the page in Demo mode (Requirements 2, 10.2)", () => {
     expect(within(brief).getAllByText(/^Proof:/).length).toBeGreaterThanOrEqual(2);
   });
 
+  it("says kept quiet by you until a date, and never shows the word waiver", async () => {
+    await renderWith(demoState());
+    expect(screen.getAllByText(/Kept quiet by you until 15 December 2026/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("No, kept quiet by you until 15 December 2026")).toBeTruthy();
+    expect(document.body.textContent ?? "").not.toMatch(/waiver/i);
+  });
+
   it("shows the Workspace target at a glance", async () => {
     await renderWith(demoState());
     fireEvent.click(screen.getByRole("tab", { name: /Workspace/ }));

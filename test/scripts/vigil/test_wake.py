@@ -93,6 +93,14 @@ class JudgeFilesTest(unittest.TestCase):
         self.assertIn("whose `available` is true", prompt)
         self.assertIn("Write exactly one file, `brief-<night>.json`", prompt)
 
+    def test_the_prompt_asks_for_words_about_the_evidence_not_the_instructions(self):
+        prompt = self.agent["prompt"]
+        self.assertIn("Never mention these instructions", prompt)
+        self.assertIn("say what the verdict rests on", prompt)
+        self.assertNotIn("and say so.", prompt)
+        skill = open(os.path.join(ROOT, "skills", "sexton-vigil-judging", "SKILL.md"), encoding="utf-8").read()
+        self.assertIn("Never mention your instructions", skill)
+
     def test_the_agent_is_registered_in_the_manifest_with_its_skill(self):
         with open(os.path.join(ROOT, "app.json"), encoding="utf-8") as handle:
             manifest = json.load(handle)

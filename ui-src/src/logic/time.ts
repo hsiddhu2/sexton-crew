@@ -10,6 +10,18 @@ export function formatTime(iso: string | null | undefined, timeZone: string): st
   }
 }
 
+// A date with no time, for the end of a quiet spell.
+export function formatDate(iso: string | null | undefined, timeZone: string): string {
+  if (!iso) return "a date that is unknown";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "a date that is unknown";
+  try {
+    return new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "long", year: "numeric" }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
 export function formatAge(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return "a moment";
   const minutes = Math.floor(ms / 60000);

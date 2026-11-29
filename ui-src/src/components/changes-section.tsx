@@ -1,13 +1,14 @@
 import type { ChangesDoc, Target } from "../types";
 import { kindText } from "../logic/state-look";
+import { formatDate } from "../logic/time";
 import { DemoTag } from "./demo-tag";
 import { OutsideText } from "./outside-text";
 import { StateChip } from "./state-chip";
 
 // Every Change of the last round, with what the gate did with it. Requirement 10.2.
-export function ChangesSection({ doc, targets, demo, firstNight, olderShown }: { readonly doc: ChangesDoc; readonly targets: readonly Target[]; readonly demo: boolean; readonly firstNight: boolean; readonly olderShown: boolean }) {
+export function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone = "UTC" }: { readonly doc: ChangesDoc; readonly targets: readonly Target[]; readonly demo: boolean; readonly firstNight: boolean; readonly olderShown: boolean; readonly timeZone?: string }) {
   const material = new Set(doc.material ?? []);
-  const quiet = new Set((doc.keptQuiet ?? []).map((k) => k.change.id));
+  const quiet = new Map((doc.keptQuiet ?? []).map((k) => [k.change.id, k.waiver.expiresAt] as const));
   const label = (id: string) => targets.find((t) => t.id === id)?.label ?? id;
   return (
     <section className="sv-section" aria-labelledby="sv-changes">
@@ -53,7 +54,7 @@ export function ChangesSection({ doc, targets, demo, firstNight, olderShown }: {
                     <OutsideText value={c.to ?? "none"} max={80} />
                   </td>
                   <td>{c.state ? <StateChip state={c.state} /> : null}</td>
-                  <td>{material.has(c.id) ? "Yes, material" : quiet.has(c.id) ? "No, kept quiet by a waiver" : "No, not material"}</td>
+                  <td>{material.has(c.id) ? "Yes, material" : quiet.has(c.id) ? `No, kept quiet by you until ${formatDate(quiet.get(c.id), timeZone)}` : "No, not material"}</td>
                 </tr>
               ))}
             </tbody>

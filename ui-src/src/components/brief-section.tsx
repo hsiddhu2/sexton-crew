@@ -3,7 +3,7 @@ import type { Brief, HistoryRound } from "../types";
 import { briefKind, briefTitle, groupBrief } from "../logic/brief-groups";
 import { VERDICT_LOOK, kindText } from "../logic/state-look";
 import type { NightRow } from "../logic/nights";
-import { formatTime } from "../logic/time";
+import { formatDate, formatTime } from "../logic/time";
 import { BriefEntryCard } from "./brief-entry";
 import { DemoTag } from "./demo-tag";
 import { FirstLook } from "./first-look";
@@ -121,7 +121,7 @@ function BriefBody({ brief, timeZone }: { readonly brief: Brief; readonly timeZo
                 <strong>
                   <OutsideText value={k.change.package} max={200} />
                 </strong>{" "}
-                in <OutsideText value={k.change.target} max={100} />, {kindText(k.change.kind)}. Waiver until {formatTime(k.waiver.expiresAt, timeZone)}: <OutsideText value={k.waiver.reason} max={300} />
+                in <OutsideText value={k.change.target} max={100} />, {kindText(k.change.kind)}. Kept quiet by you until {formatDate(k.waiver.expiresAt, timeZone)}. Your reason: <OutsideText value={k.waiver.reason} max={300} />
               </li>
             ))}
           </ul>

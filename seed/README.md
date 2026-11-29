@@ -4,7 +4,7 @@ Plain data for Demo mode. No code. Demo mode reads these files and nothing else.
 
 ## The demo night
 
-`targets.json`, `changes.json`, `brief.json`, `nightlog.json` and `demo-round.json` describe one made-up night, 27 November 2026. Every package in them is named `@demo/...` and does not exist. Every source in them starts with `seed:`, so no signal points at a real registry or a real advisory. The Workspace target shows three npm packages behind MCP servers, and three servers that are not npm packages and are not scanned. The Brief holds one entry of each verdict and one change kept quiet by a waiver.
+`targets.json`, `changes.json`, `brief.json`, `nightlog.json` and `demo-round.json` describe one made-up night, 27 November 2026. Every package in them is named `@demo/...` and does not exist. Every source in them starts with `seed:`, so no signal points at a real registry or a real advisory. The Workspace target shows three npm packages behind MCP servers, and three servers that are not npm packages and are not scanned. The Brief holds one entry of each verdict and one change that you keep quiet until 15 December.
 
 ## The two replays
 

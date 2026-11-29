@@ -1,8 +1,8 @@
 # Sexton Vigil
 
-Each morning, tell me which npm dependency changed hands or behaviour overnight, prove why it matters, and have the safe fix waiting for my approval.
+Each morning, tell me which npm dependency changed hands or behaviour overnight, and prove why it matters.
 
-Sexton Vigil is a Kiro Crew app, built on [Sexton](https://github.com/hsiddhu2/sexton). Every night a scheduled job, with no model call, scans the repositories you watch and the npm packages behind your MCP servers and installed Crew apps, stores a dated snapshot and compares it with the last one. An agent wakes only when something that matters changed. It judges each change as alarm, watch or ignore and writes a morning brief. A fixer prepares Sexton's proposed fix and opens a pull request only after you approve.
+Sexton Vigil is a Kiro Crew app, built on [Sexton](https://github.com/hsiddhu2/sexton). Every night a scheduled job, with no model call, scans the repositories you watch and the npm packages behind your MCP servers and installed Crew apps, stores a dated snapshot and compares it with the last one. An agent wakes only when something that matters changed. It judges each change as alarm, watch or ignore and writes a morning brief.
 
 **Status: in progress.** The nightly job, the Writer, the Judge, the page and Demo mode work on Kiro Crew 0.13.1. The fixer, waivers and the other Tier 2 parts are not built. Nothing is published.
 
@@ -39,9 +39,13 @@ Rounds run from the Kiro Crew gateway, so they need the gateway to be running. K
 This list holds only what was run.
 
 - Steering files in `.kiro/steering`, always included.
-- A spec in `.kiro/specs/sexton-vigil` (requirements, design and tasks). Each commit of tasks 1 to 11 implements one task.
-- A custom review agent, `.kiro/agents/vigil-reviewer.md`, with the read tool only. It has no shell and no write tool. It reviewed the diff of each task before its commit.
+- A spec in `.kiro/specs/sexton-vigil` (requirements, design and tasks). Commits follow the tasks in order.
+- A custom review agent, `.kiro/agents/vigil-reviewer.md`, with the read tool only. It has no shell and no write tool. It reviewed the diff of tasks 1 to 11 before their commits.
 - A `PreToolUse` hook, `.kiro/hooks/vigil-before-task-done.json`, meant to run `.kiro/hooks/scripts/pre-done.py` when a spec task is marked completed. The script was run by hand and passed. The IDE has not yet been seen to fire the hook.
+
+## Next release
+
+- Prepare Sexton's fix as a pull request from inside the app, after you approve it. This is not in this release.
 
 ## Licence
 
