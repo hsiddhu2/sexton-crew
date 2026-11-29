@@ -8,13 +8,23 @@ On 4 August 2026, keyv 6.0.0 was published with a new preinstall script. It stil
 
 Press "Replay this night: keyv" on the page. Vigil builds the snapshot before the bad release and the snapshot after it from Sexton's recorded registry history. It runs them through the same diff, gate and Brief checks as a real night. The diff finds three changes. The gate sends two to the Judge: an install script appeared, and keyv went from Alive to Possessed. Both rest on the `newInstallScript` signal, recorded at 09:35 UTC.
 
-The replay makes no network call and no model call. A second action, "Run it with the Judge", wakes the Judge once on the same evidence. It says so before it runs. The Writer checks the Judge's Brief with the same checks as a real one.
+## Replay the axios attack
+
+On 31 March 2026, axios 1.14.1 was published with no provenance. The release before it, 1.14.0, had provenance.
+
+Press "Replay this night: axios". The before snapshot is axios 1.14.0, Alive, at 23:21 UTC on 30 March. The after snapshot is 1.14.1, Possessed, at 00:21 UTC on 31 March, for "provenance regression: 1.14.1 has no provenance, 1.14.0 had it". Both come from Sexton's recorded timeline of the package. The diff finds the change from Alive to Possessed and the version change. The gate sends the change of state to the Judge. The stored Brief gives one alarm and cites that recorded reason and time.
+
+The screen then shows what the history recorded next. npm removed 1.14.1 at about 03:29 UTC, and a fresh install got 1.14.0 again. A machine that installed 1.14.1 in those hours should still be treated as compromised.
+
+## How a replay runs
+
+A replay makes no network call and no model call. Every time on a replay screen is in UTC. A second action, "Run it with the Judge", wakes the Judge once on the same evidence. It says so before it runs. The Writer checks the Judge's Brief with the same checks as a real one. Only a replay may cite the recorded timeline as proof. A real round refuses it.
 
 ## Try it
 
 1. Install and trust. Run `kirocrew app install <path to this folder>`, then press Enable on the app in the dashboard and trust this one app. The page opens in Demo mode.
 2. Replay a night. Open Replays and press "Replay this night: keyv".
-3. Try to fool it. Press "Send a false Brief to the checks". The Writer refuses it and names every check it failed. Nothing is stored.
+3. Try to fool it. Press "Send a false Brief to the checks". The page shows what each false entry claimed and why the Writer refused it. Nothing is stored.
 
 ## What it watches
 
@@ -22,6 +32,8 @@ The replay makes no network call and no model call. A second action, "Run it wit
 - The Workspace target: the npm packages behind your MCP servers and installed Crew apps. Vigil reads the launch command of each server in your user MCP file, in the MCP files of the folders you name, in the installed Crew apps and in the installed Kiro Powers.
 
 Every hour a job checks whether tonight's round is due. It runs the published Sexton command, stores a dated snapshot and compares it with the last one. It makes no model call. The Judge wakes only when a change matters, each round in a session of its own. It gives each change a verdict of alarm, watch or ignore, with Sexton's source and time as proof. When Sexton proposes a safe version, the Brief shows it beside the change.
+
+The page shows each time of a real round in the zone you set, and names the zone.
 
 You can keep a change quiet until a date, with a reason. The page lists what you keep quiet and lets you end it.
 
