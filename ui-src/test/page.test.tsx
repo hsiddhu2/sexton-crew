@@ -173,6 +173,40 @@ describe("the page in Demo mode (Requirements 2, 10.2)", () => {
   });
 });
 
+describe("one clock on every replay screen", () => {
+  const westCoast = (): StateDoc => ({ ...demoState(), config: { ...demoState().config, timezone: "America/Los_Angeles" } });
+  const times = (root: HTMLElement) => Array.from(root.querySelectorAll("time")).map((t) => t.textContent ?? "");
+
+  it("shows recorded history in UTC, labelled UTC, when the owner's zone is not UTC", async () => {
+    for (const [slug, run] of [["keyv", seedRun()], ["axios", axiosRun as unknown as ReplayRun]] as const) {
+      await renderWith(westCoast(), { [`POST /apps/sexton-vigil/api/replay/${slug}/run`]: run });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: `Replay this night: ${slug}` }));
+      });
+      const view = await screen.findByRole("article", { name: /run through the real pipeline/ });
+      const shown = times(view);
+      expect(shown.length).toBeGreaterThan(2);
+      for (const t of shown) expect(t, slug).toMatch(/ UTC$/);
+      expect(view.textContent).not.toMatch(/GMT|PST|PDT/);
+      for (const m of (view.textContent ?? "").matchAll(/Recorded at ([^A-Z]*UTC)/g)) expect(m[1]).toMatch(/UTC$/);
+      if (slug === "keyv") {
+        expect(view.textContent).toContain("4 Aug, 09:35 UTC");
+        expect(view.textContent).not.toContain("02:35");
+      }
+      cleanup();
+    }
+  });
+
+  it("keeps the reader's own zone on a real round, labelled with that zone", async () => {
+    const real = westCoast();
+    await renderWith({ ...real, demo: false, label: undefined, config: { ...real.config, demoMode: false } } as StateDoc, {});
+    const log = document.getElementById("sv-log")!.closest("section")!;
+    const shown = times(log);
+    expect(shown.length).toBeGreaterThan(0);
+    for (const t of shown) expect(t).toMatch(/GMT-8$/);
+  });
+});
+
 describe("the axios replay", () => {
   it("is judged: one alarm on the recorded history, and the removal shown as a plain fact", async () => {
     const run = axiosRun as unknown as ReplayRun;

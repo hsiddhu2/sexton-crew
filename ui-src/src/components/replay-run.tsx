@@ -12,6 +12,8 @@ export const REPLAY_LABEL = "Recorded registry history. Reconstructed from publi
 export const JUDGE_WARNING = "This wakes the Judge once. It is a model call and uses credits. Nothing else is started.";
 export const STORED_NOTE = "A stored Brief, written in advance in the Judge's format. The Judge did not write it. The Writer checked it with the same checks as a real Brief.";
 export const POLL_MS = 5000;
+// Recorded history is told in UTC on every replay screen, whatever the owner's zone.
+export const REPLAY_ZONE = "UTC";
 
 function Side({ title, snap, timeZone }: { readonly title: string; readonly snap: ReplaySnapshot; readonly timeZone: string }) {
   const p = snap.targets[0]?.packages[0];
@@ -31,7 +33,9 @@ function Side({ title, snap, timeZone }: { readonly title: string; readonly snap
       <p className="sv-note">
         Sexton's reason: <OutsideText value={p.reason} max={300} />
       </p>
-      <p className="sv-meta">Recorded at {formatTime(snap.round.startedAt, timeZone)}</p>
+      <p className="sv-meta">
+        Recorded at <time dateTime={snap.round.startedAt}>{formatTime(snap.round.startedAt, timeZone)}</time>
+      </p>
     </div>
   );
 }
@@ -62,7 +66,8 @@ function CheckedBrief({ brief, run, timeZone, note }: { readonly brief: Brief & 
 
 // A replay fed through the real pipeline: the Snapshot before, the Snapshot after, what the diff and the gate found,
 // and the Brief as the Brief checks left it. Requirement 12.6 to 12.10.
-export function ReplayRunView({ run: first, api, timeZone, onClose }: { readonly run: ReplayRun; readonly api: Api; readonly timeZone: string; readonly onClose: () => void }) {
+export function ReplayRunView({ run: first, api, onClose }: { readonly run: ReplayRun; readonly api: Api; readonly onClose: () => void }) {
+  const timeZone = REPLAY_ZONE;
   const [run, setRun] = useState<ReplayRun>(first);
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -146,7 +151,7 @@ export function ReplayRunView({ run: first, api, timeZone, onClose }: { readonly
           <h4 className="sv-h3">What the recorded history shows next</h4>
           {run.afterwards.map((a) => (
             <p key={a.at} className="sv-note">
-              <time dateTime={a.at}>{formatTime(a.at, "UTC")} UTC</time>: <OutsideText value={a.happened} max={500} /> <OutsideText value={a.shows} max={500} />
+              <time dateTime={a.at}>{formatTime(a.at, timeZone)}</time>: <OutsideText value={a.happened} max={500} /> <OutsideText value={a.shows} max={500} />
             </p>
           ))}
         </>

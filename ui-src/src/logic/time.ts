@@ -1,10 +1,12 @@
-// Times are shown in the owner's configured zone. A time that cannot be read is said to be unknown.
+// Times are shown in the given zone and always name it, as in "29 Nov, 06:00 UTC". Real Rounds use the owner's
+// configured zone. Replay screens use UTC, because recorded history is told in UTC. A time that cannot be read is
+// said to be unknown.
 export function formatTime(iso: string | null | undefined, timeZone: string): string {
   if (!iso) return "time unknown";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "time unknown";
   try {
-    return new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+    return new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short" }).format(date);
   } catch {
     return date.toISOString().slice(0, 16).replace("T", " ") + " UTC";
   }

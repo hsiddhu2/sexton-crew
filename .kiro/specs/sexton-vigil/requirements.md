@@ -189,6 +189,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 7. THE page SHALL use dry humour in its short lines (empty states, quiet nights) and SHALL NOT use humour in an alarm entry or an error.
 8. THE page SHALL render Outside text as text, never as markup, and SHALL cut any single string at 500 characters with a visible mark.
 9. THE page SHALL work in a 960 px wide window and in a 360 px wide column (the side panel).
+10. EVERY time the page shows SHALL name its zone. A real Round's times SHALL be in the owner's configured zone. Every time on a Replay screen SHALL be in UTC, because recorded history is told in UTC.
 
 ### Requirement 11: Run tonight's rounds now (Tier 1)
 

@@ -80,7 +80,8 @@ function formatTime(iso, timeZone) {
 			month: "short",
 			hour: "2-digit",
 			minute: "2-digit",
-			hour12: false
+			hour12: false,
+			timeZoneName: "short"
 		}).format(date);
 	} catch {
 		return date.toISOString().slice(0, 16).replace("T", " ") + " UTC";
@@ -1772,7 +1773,10 @@ function Side({ title, snap, timeZone }) {
 			}),
 			/* @__PURE__ */ jsxs("p", {
 				className: "sv-meta",
-				children: ["Recorded at ", formatTime(snap.round.startedAt, timeZone)]
+				children: ["Recorded at ", /* @__PURE__ */ jsx("time", {
+					dateTime: snap.round.startedAt,
+					children: formatTime(snap.round.startedAt, timeZone)
+				})]
 			})
 		]
 	});
@@ -1804,7 +1808,8 @@ function CheckedBrief({ brief, run, timeZone, note }) {
 		}) : null
 	] });
 }
-function ReplayRunView({ run: first, api, timeZone, onClose }) {
+function ReplayRunView({ run: first, api, onClose }) {
+	const timeZone = "UTC";
 	const [run, setRun] = useState(first);
 	const [confirming, setConfirming] = useState(false);
 	const [problem, setProblem] = useState(null);
@@ -1929,9 +1934,9 @@ function ReplayRunView({ run: first, api, timeZone, onClose }) {
 			}), run.afterwards.map((a) => /* @__PURE__ */ jsxs("p", {
 				className: "sv-note",
 				children: [
-					/* @__PURE__ */ jsxs("time", {
+					/* @__PURE__ */ jsx("time", {
 						dateTime: a.at,
-						children: [formatTime(a.at, "UTC"), " UTC"]
+						children: formatTime(a.at, timeZone)
 					}),
 					": ",
 					/* @__PURE__ */ jsx(OutsideText, {
@@ -2108,7 +2113,7 @@ function ReplayView({ file, onClose }) {
 	});
 }
 // src/components/replays-section.tsx
-function ReplaysSection({ replays, api, timeZone = "UTC" }) {
+function ReplaysSection({ replays, api }) {
 	const [story, setStory] = useState(null);
 	const [run, setRun] = useState(null);
 	const [busy, setBusy] = useState(null);
@@ -2131,7 +2136,6 @@ function ReplaysSection({ replays, api, timeZone = "UTC" }) {
 			run ? /* @__PURE__ */ jsx(ReplayRunView, {
 				run,
 				api,
-				timeZone,
 				onClose: () => setRun(null)
 			}) : null,
 			story ? /* @__PURE__ */ jsx(ReplayView, {
@@ -2592,7 +2596,7 @@ function VigilPage({ api, now = () => /* @__PURE__ */ new Date() }) {
 						})]
 					}),
 					/* @__PURE__ */ jsx("ol", { children: demoRound.steps.map((s, i) => /* @__PURE__ */ jsxs("li", { children: [
-						/* @__PURE__ */ jsx("time", { children: s.at }),
+						/* @__PURE__ */ jsxs("time", { children: [s.at, " UTC"] }),
 						" ",
 						s.text
 					] }, i)) }),
@@ -2662,8 +2666,7 @@ function VigilPage({ api, now = () => /* @__PURE__ */ new Date() }) {
 				}),
 				/* @__PURE__ */ jsx(ReplaysSection, {
 					replays: doc.replays ?? [],
-					api,
-					timeZone: tz
+					api
 				}),
 				/* @__PURE__ */ jsx(SettingsSection, {
 					ref: settingsHeading,

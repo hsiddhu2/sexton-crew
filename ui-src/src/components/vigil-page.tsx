@@ -207,7 +207,7 @@ export function VigilPage({ api, now = () => new Date() }: { readonly api: Api; 
           <ol>
             {demoRound.steps.map((s, i) => (
               <li key={i}>
-                <time>{s.at}</time> {s.text}
+                <time>{s.at} UTC</time> {s.text}
               </li>
             ))}
           </ol>
@@ -245,7 +245,7 @@ export function VigilPage({ api, now = () => new Date() }: { readonly api: Api; 
           <KeepQuiet api={api} doc={doc} timeZone={tz} onChanged={load} />
           <GravesSection targets={doc.targets ?? []} changes={doc.changes?.changes ?? []} demo={doc.demo} timeZone={tz} olderShown={!!picked} />
           <NightLogSection entries={doc.nightlog ?? []} nights={nights} demo={doc.demo} timeZone={tz} />
-          <ReplaysSection replays={doc.replays ?? []} api={api} timeZone={tz} />
+          <ReplaysSection replays={doc.replays ?? []} api={api} />
           <SettingsSection ref={settingsHeading} config={doc.config} onSave={save} />
         </>
       ) : !problem ? (

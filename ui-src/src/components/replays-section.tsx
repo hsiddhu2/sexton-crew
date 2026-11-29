@@ -7,7 +7,7 @@ import { REPLAY_LABEL, ReplayRunView } from "./replay-run";
 
 // The two Replays. Each runs through the real diff, gate and Brief checks, or is told step by step from Sexton's
 // replay file. Both come from the app's own seed folder, never from the network. Requirement 12.
-export function ReplaysSection({ replays, api, timeZone = "UTC" }: { readonly replays: readonly { readonly slug: string; readonly title: string }[]; readonly api: Api; readonly timeZone?: string }) {
+export function ReplaysSection({ replays, api }: { readonly replays: readonly { readonly slug: string; readonly title: string }[]; readonly api: Api }) {
   const [story, setStory] = useState<ReplayFile | null>(null);
   const [run, setRun] = useState<ReplayRun | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -21,7 +21,7 @@ export function ReplaysSection({ replays, api, timeZone = "UTC" }: { readonly re
         </h2>
         <p className="sv-meta">{REPLAY_LABEL}</p>
       </div>
-      {run ? <ReplayRunView run={run} api={api} timeZone={timeZone} onClose={() => setRun(null)} /> : null}
+      {run ? <ReplayRunView run={run} api={api} onClose={() => setRun(null)} /> : null}
       {story ? <ReplayView file={story} onClose={() => setStory(null)} /> : null}
       {open ? null : (
         <div className="sv-replays">
