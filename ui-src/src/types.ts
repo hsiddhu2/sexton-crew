@@ -102,6 +102,8 @@ export interface FirstLookPackage {
   readonly state: State;
   readonly reason: string;
   readonly proof: readonly { readonly signal: string; readonly source: string; readonly fetchedAt: string }[];
+  readonly safeVersion?: string;
+  readonly remedySummary?: string;
 }
 
 export interface FirstLookPart {

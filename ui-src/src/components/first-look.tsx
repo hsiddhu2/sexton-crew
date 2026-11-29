@@ -35,6 +35,18 @@ export function FirstLook({ parts, timeZone }: { readonly parts: readonly FirstL
                       <div className="sv-entry-reason">
                         <OutsideText value={p.reason} max={300} />
                       </div>
+                      {p.safeVersion ? (
+                        <div className="sv-proof">
+                          Safe version to move to: <strong className="sv-mono">
+                            <OutsideText value={p.safeVersion} max={80} />
+                          </strong>
+                          {p.remedySummary ? (
+                            <>
+                              . Sexton: <OutsideText value={p.remedySummary} max={300} />
+                            </>
+                          ) : null}
+                        </div>
+                      ) : null}
                       <div className="sv-proof">
                         {p.proof.length
                           ? p.proof.map((c) => (

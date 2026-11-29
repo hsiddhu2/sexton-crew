@@ -53,6 +53,15 @@ def unread_signals(package):
     return [n for n in STATE_SIGNALS if isinstance(signals.get(n), dict) and signals[n].get("available") is not True]
 
 
+def _listed(p):
+    item = {"name": p["name"], "version": p["version"], "versionSource": p.get("versionSource"), "state": p["state"], "reason": str(p.get("reason", ""))[:300], "proof": state_proof(p)}
+    remedy = p.get("remedy") if isinstance(p.get("remedy"), dict) else None
+    if remedy and isinstance(remedy.get("safeVersion"), str):
+        item["safeVersion"] = remedy["safeVersion"]
+        item["remedySummary"] = str(remedy.get("summary", ""))[:300]
+    return item
+
+
 def first_look_part(target):
     """What a Target already holds on its first night: every Possessed, Dead and Haunted package."""
     part = {"target": target["id"], "label": target.get("label", target["id"]), "kind": target.get("kind"), "status": target.get("status")}
@@ -65,10 +74,7 @@ def first_look_part(target):
     unread = [p for p in target.get("packages", []) if unread_signals(p)]
     part["unreadPackages"] = len(unread)
     part["unreadSignals"] = sum(len(unread_signals(p)) for p in unread)
-    part["packages"] = [
-        {"name": p["name"], "version": p["version"], "versionSource": p.get("versionSource"), "state": p["state"], "reason": str(p.get("reason", ""))[:300], "proof": state_proof(p)}
-        for p in listed[:MAX_PACKAGES]
-    ]
+    part["packages"] = [_listed(p) for p in listed[:MAX_PACKAGES]]
     if len(listed) > MAX_PACKAGES:
         part["leftOut"] = len(listed) - MAX_PACKAGES
     return part

@@ -411,3 +411,16 @@ class SafeVersionTest(unittest.TestCase):
         after["remedy"] = remedy
         change = [c for c in diff.diff(old, snapshot_with([after], round_id="2026-11-28-2")) if c["kind"] == "state-changed"][0]
         self.assertEqual(change["remedy"]["safeVersion"], "11.1.1")
+
+    def test_a_first_look_names_the_safe_version_of_a_dead_package(self):
+        from vigil import sexton_run
+
+        remedy = sexton_run.remedies_from_scan({"remediations": self.remediations})
+        dead = quiet_package("uuid", "9.0.1", state="Dead")
+        dead["remedy"] = remedy["uuid"]
+        other = quiet_package("left-pad", "1.3.0", state="Dead")
+        other["remedy"] = remedy["left-pad"]
+        part = brief_template.first_look_part({"id": "r", "label": "r", "kind": "repository", "status": "ok", "packages": [dead, other]})
+        byname = {p["name"]: p for p in part["packages"]}
+        self.assertEqual((byname["uuid"]["safeVersion"], byname["uuid"]["remedySummary"]), ("11.1.1", "Bump uuid from 9.0.1 to 11.1.1"))
+        self.assertNotIn("safeVersion", byname["left-pad"])

@@ -256,6 +256,7 @@ export function firstLookProblem(parts) {
     for (const p of part.packages) {
       if (!p || typeof p.name !== "string" || !LISTED_STATES.includes(p.state) || !Array.isArray(p.proof)) return "a firstLook package is not Possessed, Dead or Haunted with proof";
       for (const c of p.proof) if (!c || typeof c.source !== "string" || typeof c.fetchedAt !== "string" || typeof c.signal !== "string") return "a firstLook proof has no source and time";
+      if (p.safeVersion !== undefined && (typeof p.safeVersion !== "string" || p.safeVersion.length > 80)) return "a firstLook safe version is not a short text";
     }
   }
   return null;

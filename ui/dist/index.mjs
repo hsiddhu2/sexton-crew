@@ -697,6 +697,23 @@ function FirstLook({ parts, timeZone }) {
 						max: 300
 					})
 				}),
+				p.safeVersion ? /* @__PURE__ */ jsxs("div", {
+					className: "sv-proof",
+					children: [
+						"Safe version to move to: ",
+						/* @__PURE__ */ jsx("strong", {
+							className: "sv-mono",
+							children: /* @__PURE__ */ jsx(OutsideText, {
+								value: p.safeVersion,
+								max: 80
+							})
+						}),
+						p.remedySummary ? /* @__PURE__ */ jsxs(Fragment, { children: [". Sexton: ", /* @__PURE__ */ jsx(OutsideText, {
+							value: p.remedySummary,
+							max: 300
+						})] }) : null
+					]
+				}) : null,
 				/* @__PURE__ */ jsx("div", {
 					className: "sv-proof",
 					children: p.proof.length ? p.proof.map((c) => /* @__PURE__ */ jsxs("div", { children: [
