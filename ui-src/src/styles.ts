@@ -80,8 +80,8 @@ export const STYLES = `
 .sv-note{color:var(--sv-muted);font-size:13px}
 .sv-empty{border:1px dashed var(--sv-line2);border-radius:10px;padding:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .sv-empty p{margin:0}
-.sv-log li{display:grid;grid-template-columns:20px 120px minmax(0,1fr);gap:8px;align-items:start;font-size:13px}
-.sv-log time{color:var(--sv-muted)}
+.sv-log li{display:grid;grid-template-columns:20px 170px minmax(0,1fr);gap:8px;align-items:start;font-size:13px}
+.sv-log time{color:var(--sv-muted);white-space:nowrap}
 .sv-level-warn{color:var(--sv-restless)}
 .sv-level-error{color:var(--sv-error)}
 .sv-nights{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
