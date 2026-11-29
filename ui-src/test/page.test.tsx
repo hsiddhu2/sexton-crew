@@ -3,7 +3,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { createApi } from "../src/api";
 import { VigilPage } from "../src/components/vigil-page";
 import { demoState, fakeTransport, seedJson, CONFIG } from "./fixtures";
-import type { StateDoc } from "../src/types";
+import type { ReplayRun, StateDoc } from "../src/types";
+import replayRun from "./replay-run-keyv.json";
+
+const seedRun = () => replayRun as unknown as ReplayRun;
 
 afterEach(cleanup);
 
@@ -79,12 +82,46 @@ describe("the page in Demo mode (Requirements 2, 10.2)", () => {
   it("opens a replay at step 1 and moves only on a press", async () => {
     await renderWith(demoState(), { "GET /apps/sexton-vigil/api/replay/keyv": seedJson("replay/keyv.json") });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Open the keyv replay" }));
+      fireEvent.click(screen.getByRole("button", { name: "Read the keyv story step by step" }));
     });
     expect(await screen.findByText("Step 1 of 2")).toBeTruthy();
-    expect(screen.getAllByText("Reconstructed from public reports. Not a live scan.").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Recorded registry history. Reconstructed from public reports. Not a live scan.").length).toBeGreaterThanOrEqual(2);
     fireEvent.click(screen.getByRole("button", { name: "Next step" }));
     expect(screen.getByText("Step 2 of 2")).toBeTruthy();
+  });
+
+  it("replays a night through the real pipeline, labelled, and wakes the Judge only after a second press", async () => {
+    const run = seedRun();
+    let judged = false;
+    const calls = await renderWith(demoState(), {
+      "POST /apps/sexton-vigil/api/replay/keyv/run": run,
+      [`POST /apps/sexton-vigil/api/replay/keyv/run/${run.runId}/judge`]: () => {
+        judged = true;
+        return { requested: true, started: true, reason: null };
+      },
+      [`GET /apps/sexton-vigil/api/replay/keyv/run/${run.runId}`]: () => ({ ...run, judge: judged ? { state: "asked", askedAt: "2026-11-29T07:01:00Z" } : run.judge }),
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Replay this night: keyv" }));
+    });
+    const view = await screen.findByRole("article", { name: /run through the real pipeline/ });
+    expect(within(view).getByText("Recorded registry history. Reconstructed from public reports. Not a live scan.")).toBeTruthy();
+    expect(within(view).getAllByText("Yes, material")).toHaveLength(2);
+    expect(within(view).getAllByText(/^Proof:/)).toHaveLength(2);
+    expect(within(view).getByText(/The Judge did not write it/)).toBeTruthy();
+    expect(within(view).queryByText(/From the first bad signal/)).toBeNull();
+    await act(async () => {
+      fireEvent.click(within(view).getByRole("button", { name: "Run it with the Judge" }));
+    });
+    expect(judged).toBe(false);
+    expect(within(view).getAllByText(/This wakes the Judge once/).length).toBeGreaterThanOrEqual(1);
+    await act(async () => {
+      fireEvent.click(within(view).getByRole("button", { name: "Wake the Judge once" }));
+    });
+    expect(judged).toBe(true);
+    expect(await within(view).findByText("The Judge was asked. The rounds job wakes it.")).toBeTruthy();
+    expect(calls.filter((c) => c.path.endsWith("/judge"))).toHaveLength(1);
+    for (const c of calls) expect(c.path.startsWith("/apps/sexton-vigil/api/")).toBe(true);
   });
 });
 

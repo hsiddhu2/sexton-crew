@@ -106,6 +106,12 @@ Every task names the requirements it implements and its tier. Property tests car
   - Acceptance on a real gateway: two Rounds with an alarm open two sessions.
   - _Requirements: 8.1_
 
+- [ ] 21. Replays that run (Tier 1)
+  - `replay.py` and `replay_run.py`, the Writer's replay routes and intake, the job's replay wake, the stored Briefs in `seed/replay-briefs/`, the page's "Replay this night" and "Run it with the Judge".
+  - Tests: P17, P18, both replays end to end, a forged Judge Brief refused, the page test, P6 with the replay script.
+  - Acceptance on a real gateway: "Run it with the Judge" wakes the Judge once and its Brief is checked.
+  - _Requirements: 2.2, 12.4 to 12.10_
+
 ## Proof on Kiro Crew 0.13.1
 
 ### First runs (28 Nov 2026)

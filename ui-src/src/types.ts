@@ -1,7 +1,7 @@
 // Shapes the Writer sends to the page. Only the fields the page reads are named.
 export type State = "Possessed" | "Dead" | "Haunted" | "Restless" | "Alive";
 export type Verdict = "alarm" | "watch" | "ignore" | "not-judged";
-export type VersionSource = "declared" | "lock" | "cache" | "registry-today";
+export type VersionSource = "declared" | "lock" | "cache" | "registry-today" | "recorded";
 
 export interface Signal {
   readonly value?: unknown;
@@ -117,7 +117,7 @@ export interface Brief {
   readonly night: string;
   readonly roundId?: string;
   readonly kind?: "first-look" | "quiet" | "judged";
-  readonly writtenBy: "judge" | "writer" | "template";
+  readonly writtenBy: "judge" | "writer" | "template" | "stored";
   readonly finishedAt?: string | null;
   readonly roundStatus?: string | null;
   readonly entries: readonly BriefEntry[];
@@ -194,4 +194,43 @@ export interface ReplayFile {
 export interface DemoRound {
   readonly label: string;
   readonly steps: readonly { readonly at: string; readonly text: string }[];
+}
+
+export interface ReplaySnapshotPackage {
+  readonly name: string;
+  readonly version: string;
+  readonly state: State;
+  readonly reason: string;
+}
+
+export interface ReplaySnapshot {
+  readonly night: string;
+  readonly round: { readonly id: string; readonly startedAt: string };
+  readonly targets: readonly { readonly id: string; readonly label: string; readonly packages: readonly ReplaySnapshotPackage[] }[];
+}
+
+export interface ReplayJudge {
+  readonly state: "not asked" | "asked" | "reading" | "failed" | "judged" | "not judged";
+  readonly brief?: Brief;
+  readonly askedAt?: string;
+  readonly wokenAt?: string;
+}
+
+// One run of a replay through the real diff, gate and Brief checks. Requirement 12.6 to 12.10.
+export interface ReplayRun {
+  readonly slug: string;
+  readonly runId: string;
+  readonly label: string;
+  readonly title: string;
+  readonly ranAt: string;
+  readonly before: ReplaySnapshot;
+  readonly after: ReplaySnapshot;
+  readonly changes: readonly Change[];
+  readonly material: readonly string[];
+  readonly notMaterial: number;
+  readonly firstBadAt: string;
+  readonly advisoryAt: string | null;
+  readonly gapMinutes: number | null;
+  readonly brief: Brief & { readonly notes?: readonly string[] };
+  readonly judge: ReplayJudge;
 }

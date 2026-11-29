@@ -1,5 +1,6 @@
 // The Writer. The one process that writes the protected folders (evidence, snapshots, config).
 // Node standard library only. No package.json. Requirements 18.3, 18.4, 18.5, 6.6, 8.5, 8.7, 8.8.
+import { execFile } from "node:child_process";
 import fsDefault from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -52,6 +53,7 @@ export function layout(dataDir) {
     configFile: p("config", "config.json"),
     waiversFile: p("config", "waivers.json"),
     nightlog: p("snapshots", "nightlog.jsonl"),
+    replay: p("replay"),
   };
 }
 
@@ -986,6 +988,21 @@ export async function handle(ctx, req) {
     }
     match = /^\/replay\/(axios|keyv)$/.exec(route);
     if (method === "GET" && match) return reply(200, await readJson(ctx.fsp, path.join(ctx.seedDir, "replay", `${match[1]}.json`)));
+    match = /^\/replay\/(axios|keyv)\/run$/.exec(route);
+    if (method === "POST" && match) {
+      const result = await replayRun(ctx, match[1]);
+      return result.ok ? reply(200, result.doc) : reply(result.status, { error: result.error });
+    }
+    match = /^\/replay\/(axios|keyv)\/run\/(\d{10,16}-[0-9a-f]{6})$/.exec(route);
+    if (method === "GET" && match) {
+      const doc = await replayStatus(ctx, match[1], match[2]);
+      return doc ? reply(200, doc) : reply(404, { error: "No such replay run." });
+    }
+    match = /^\/replay\/(axios|keyv)\/run\/(\d{10,16}-[0-9a-f]{6})\/judge$/.exec(route);
+    if (method === "POST" && match) {
+      const result = await replayAskJudge(ctx, match[1], match[2]);
+      return reply(result.status, result.body);
+    }
     if (method === "POST" && route === "/rounds/request") {
       const { config } = await loadConfig(ctx);
       if (config.demoMode) {
@@ -1001,6 +1018,135 @@ export async function handle(ctx, req) {
     return reply(500, { error: "The Writer could not answer." });
   }
   return reply(404, { error: "No such route." });
+}
+
+
+// ---------------------------------------------------------------- replays that run (Requirement 12)
+
+export const REPLAY_SLUGS = ["axios", "keyv"];
+export const REPLAY_LABEL = "Recorded registry history";
+export const REPLAY_RUN_ID = /^\d{10,16}-[0-9a-f]{6}$/;
+export const REPLAY_KEEP = 5;
+const REPLAY_NO_PROOF = "No entry carries proof. The recorded history holds no readable signal for this change, so no verdict can be checked.";
+
+// The one process the Writer starts: the replay script, with a fixed argument list, no shell and a short timeout.
+// It reads one seed file, imports only the pure diff and gate, and prints one JSON document.
+export function runPython(file, args, timeoutMs) {
+  const python = process.env.VIGIL_PYTHON || "python3";
+  return new Promise((resolve) => {
+    execFile(python, ["-I", "-B", file, ...args], { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, shell: false, env: { PATH: process.env.PATH || "/usr/bin:/bin" } }, (error, stdout) => {
+      resolve({ ok: !error, stdout: String(stdout || ""), reason: error ? (error.code === "ENOENT" ? "Python 3 was not found, so the replay could not run." : "The replay script failed.") : null });
+    });
+  });
+}
+
+function replayFolder(ctx, slug, runId) {
+  return path.join(ctx.lay.replay, slug, runId);
+}
+
+async function replayBrief(ctx, slug, judgeInput) {
+  const candidate = await readJson(ctx.fsp, path.join(ctx.seedDir, "replay-briefs", `${slug}.json`), null);
+  const brief = buildBrief({ judgeInput, candidate, now: ctx.now(), writtenBy: "stored", reason: REPLAY_NO_PROOF });
+  return { ...brief, label: REPLAY_LABEL, stored: true };
+}
+
+// Feed the replay's two snapshots through the real diff and gate (the Python script), then check the stored Brief
+// with the real Brief checks. Everything is written under data/replay, never into evidence, snapshots or config.
+export async function replayRun(ctx, slug) {
+  if (!REPLAY_SLUGS.includes(slug)) return { ok: false, status: 404, error: "No such replay." };
+  const result = await ctx.runScript(path.join(ctx.scriptsDir, "replay_run.py"), [slug, path.join(ctx.seedDir, "replay", `${slug}.json`)], 20000);
+  let out = null;
+  try {
+    out = JSON.parse(result.stdout);
+  } catch {
+    out = null;
+  }
+  if (!result.ok || !out || out.error || !out.judgeInput || !Array.isArray(out.changes)) return { ok: false, status: 503, error: result.reason || "The replay could not run." };
+  const runId = `${Math.floor(ctx.now())}-${crypto.randomBytes(3).toString("hex")}`;
+  const brief = await replayBrief(ctx, slug, out.judgeInput);
+  const doc = { schema: 1, slug, runId, label: REPLAY_LABEL, title: out.title, ranAt: new Date(ctx.now()).toISOString(), before: out.before, after: out.after, changes: out.changes, material: out.material, notMaterial: out.notMaterial, firstBadAt: out.firstBadAt, advisoryAt: out.advisoryAt, gapMinutes: Number.isInteger(out.gapMinutes) ? out.gapMinutes : null, brief };
+  const dir = replayFolder(ctx, slug, runId);
+  await ctx.fsp.mkdir(dir, { recursive: true });
+  await writeAtomic(ctx.fsp, path.join(dir, "judge-input.json"), JSON.stringify(out.judgeInput, null, 2) + "\n");
+  await writeAtomic(ctx.fsp, path.join(dir, "run.json"), JSON.stringify(doc, null, 2) + "\n");
+  const runs = (await listDir(ctx.fsp, path.join(ctx.lay.replay, slug))).filter((n) => REPLAY_RUN_ID.test(n)).sort();
+  for (const old of runs.slice(0, Math.max(0, runs.length - REPLAY_KEEP))) await ctx.fsp.rm(path.join(ctx.lay.replay, slug, old), { recursive: true, force: true });
+  return { ok: true, doc: { ...doc, judge: { state: "not asked" } } };
+}
+
+async function replayJudgeState(ctx, slug, runId) {
+  const dir = replayFolder(ctx, slug, runId);
+  const judged = await readJson(ctx.fsp, path.join(dir, "judged.json"), null);
+  if (judged) return { state: judged.writtenBy === "judge" ? "judged" : "not judged", brief: judged };
+  const woke = await readJson(ctx.fsp, path.join(dir, "woke.json"), null);
+  if (woke) return { state: woke.failed ? "failed" : "reading", wokenAt: woke.wokenAt || null };
+  const asked = await readJson(ctx.fsp, path.join(ctx.lay.runtime, "replay-judge.json"), null);
+  if (asked && asked.slug === slug && asked.runId === runId) return { state: "asked", askedAt: asked.askedAt };
+  return { state: "not asked" };
+}
+
+export async function replayStatus(ctx, slug, runId) {
+  if (!REPLAY_SLUGS.includes(slug) || !REPLAY_RUN_ID.test(runId)) return null;
+  const doc = await readJson(ctx.fsp, path.join(replayFolder(ctx, slug, runId), "run.json"), null);
+  if (!doc) return null;
+  return { ...doc, judge: await replayJudgeState(ctx, slug, runId) };
+}
+
+// "Run it with the Judge": the job, which alone can open a Judge session, sees the marker and wakes the Judge once.
+export async function replayAskJudge(ctx, slug, runId) {
+  const doc = await replayStatus(ctx, slug, runId);
+  if (!doc) return { status: 404, body: { error: "Run the replay first." } };
+  if (doc.judge.state !== "not asked") return { status: 409, body: { error: "The Judge was already asked for this replay.", judge: doc.judge } };
+  await writeAtomic(ctx.fsp, path.join(ctx.lay.runtime, "replay-judge.json"), JSON.stringify({ slug, runId, night: doc.after.night, askedAt: new Date(ctx.now()).toISOString() }) + "\n");
+  const started = await triggerRounds(ctx);
+  return { status: 202, body: { requested: true, started: started.ok, reason: started.ok ? null : started.reason.replace("The rounds start", "The Judge is woken") } };
+}
+
+// A Brief the Judge wrote for a replay is checked with the same Brief checks and kept beside the run.
+export async function replayIntake(ctx) {
+  const { fsp } = ctx;
+  const out = {};
+  for (const slug of REPLAY_SLUGS) {
+    for (const runId of (await listDir(fsp, path.join(ctx.lay.replay, slug))).filter((n) => REPLAY_RUN_ID.test(n))) {
+      const dir = replayFolder(ctx, slug, runId);
+      if (await exists(fsp, path.join(dir, "judged.json"))) continue;
+      const woke = await readJson(fsp, path.join(dir, "woke.json"), null);
+      if (!woke) continue;
+      const judgeInput = await readJson(fsp, path.join(dir, "judge-input.json"), null);
+      if (!judgeInput) continue;
+      const staged = path.join(dir, `brief-${judgeInput.night}.json`);
+      let candidate = null;
+      let reason = null;
+      let stat = null;
+      try {
+        stat = await fsp.stat(staged);
+      } catch {
+        stat = null;
+      }
+      if (stat) {
+        if (Math.max(0, Date.now() - stat.mtimeMs) < (ctx.settleMs ?? SETTLE_MS)) continue;
+        if (stat.size > MAX_BRIEF_BYTES) reason = "The Judge's Brief is larger than 64 KiB.";
+        else {
+          try {
+            candidate = JSON.parse(await fsp.readFile(staged, "utf8"));
+            if (!candidate || typeof candidate !== "object" || candidate.night !== judgeInput.night) {
+              candidate = null;
+              reason = "The Judge's Brief could not be read or names another night.";
+            }
+          } catch {
+            reason = "The Judge's Brief could not be read as JSON.";
+          }
+        }
+      } else if (woke.failed) reason = "The Judge could not be started.";
+      else if (ctx.now() - Date.parse(woke.wokenAt) >= JUDGE_TIMEOUT_MS) reason = "The Judge did not answer in 30 minutes.";
+      else continue;
+      const brief = { ...buildBrief({ judgeInput, candidate, now: ctx.now(), writtenBy: candidate ? "judge" : "writer", reason: reason || REPLAY_NO_PROOF }), label: REPLAY_LABEL };
+      await writeAtomic(fsp, path.join(dir, "judged.json"), JSON.stringify(brief, null, 2) + "\n");
+      if (stat) await fsp.rm(staged, { force: true });
+      out[`${slug}/${runId}`] = candidate ? "checked" : "not judged";
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- the process
@@ -1020,6 +1166,8 @@ export function makeContext(overrides = {}) {
     gateway: overrides.gateway ?? gatewayFrom(process.env),
     fetch: overrides.fetch ?? globalThis.fetch,
     wallNow: overrides.wallNow,
+    scriptsDir: overrides.scriptsDir || path.join(here, "..", "scripts"),
+    runScript: overrides.runScript || runPython,
   };
 }
 
@@ -1147,6 +1295,7 @@ async function tickOnce(ctx) {
   out.briefs = await intakeBriefs(ctx);
   out.timeouts = await judgeTimeouts(ctx);
   out.notified = await notifyAlarms(ctx);
+  out.replays = await replayIntake(ctx);
   return out;
 }
 

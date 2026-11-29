@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { handle, makeContext } from "../../backend/server.mjs";
+import { handle, makeContext, runPython } from "../../backend/server.mjs";
 import { rng, pick, tmpData, walkFiles } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
@@ -15,6 +15,7 @@ const SEED = path.join(ROOT, "seed");
 const local = { host: "127.0.0.1:4000", "content-type": "application/json" };
 
 const attempts = [];
+const scripts = [];
 function trap() {
   const restore = [];
   const block = (object, name, label) => {
@@ -58,7 +59,14 @@ function trap() {
 function demoCtx() {
   const data = tmpData();
   // The gateway is known and fetch is the real one, so a Demo mode call to the gateway would hit the trap.
-  return { data, ctx: makeContext({ dataDir: data, seedDir: SEED, now: () => Date.parse("2026-11-28T07:00:00Z"), gatewayOrigin: "", settleMs: 0, gateway: { origin: "http://127.0.0.1:5476", secret: "x" }, fetch: (...a) => globalThis.fetch(...a) }) };
+  // The one process Demo mode may start is the replay script, with its fixed argument list. Anything else fails the test.
+  const runScript = (file, args, timeout) => {
+    assert.equal(file, path.join(ROOT, "scripts", "replay_run.py"));
+    assert.ok(["axios", "keyv"].includes(args[0]) && args[1] === path.join(SEED, "replay", `${args[0]}.json`) && args.length === 2, `replay script arguments ${args}`);
+    scripts.push(args[0]);
+    return runPython(file, args, timeout);
+  };
+  return { data, ctx: makeContext({ dataDir: data, seedDir: SEED, scriptsDir: path.join(ROOT, "scripts"), runScript, now: () => Date.parse("2026-11-28T07:00:00Z"), gatewayOrigin: "", settleMs: 0, gateway: { origin: "http://127.0.0.1:5476", secret: "x" }, fetch: (...a) => globalThis.fetch(...a) }) };
 }
 
 const ROUTES = [
@@ -71,12 +79,14 @@ const ROUTES = [
   ["GET", "/api/replay/axios"],
   ["GET", "/api/replay/keyv"],
   ["POST", "/api/rounds/request"],
+  ["POST", "/api/replay/axios/run"],
+  ["POST", "/api/replay/keyv/run"],
   ["PUT", "/api/config"],
   ["GET", "/api/nope"],
   ["GET", "/health"],
 ];
 
-test("P6 every Demo mode route answers with no network call and no process start, 100 runs", async () => {
+test("P6 every Demo mode route answers with no network call and no process but the replay script, 100 runs", async () => {
   const restore = trap();
   try {
     const random = rng(66);
@@ -90,12 +100,14 @@ test("P6 every Demo mode route answers with no network call and no process start
         assert.ok(res.status < 500, `${method} ${url} gave ${res.status}`);
       }
       assert.deepEqual(walkFiles(path.join(data, "runtime")), [], "Demo mode wrote no request marker");
+      for (const folder of ["evidence", "snapshots", "staging"]) assert.deepEqual(walkFiles(path.join(data, folder)), [], `Demo mode wrote nothing in ${folder}`);
       fs.rmSync(data, { recursive: true, force: true });
     }
   } finally {
     restore();
   }
   assert.deepEqual(attempts, []);
+  assert.ok(scripts.length > 0, "the replay routes were reached");
 });
 
 test("P6 control: the trap does catch an outgoing call", async () => {
@@ -112,10 +124,16 @@ test("P6 control: the trap does catch an outgoing call", async () => {
 test("the Writer imports only what it needs and makes no outgoing call", () => {
   const source = fs.readFileSync(path.join(ROOT, "backend", "server.mjs"), "utf8");
   const imports = [...source.matchAll(/^import\s+[^;]*?from\s+"([^"]+)";/gm)].map((m) => m[1]).sort();
-  assert.deepEqual(imports, ["node:crypto", "node:fs", "node:http", "node:path", "node:url"]);
+  assert.deepEqual(imports, ["node:child_process", "node:crypto", "node:fs", "node:http", "node:path", "node:url"]);
   assert.equal(/\bimport\(/.test(source), false, "no dynamic import");
   assert.equal(/\brequire\(/.test(source), false, "no require");
-  for (const call of ["http.request(", "http.get(", "net.connect(", "spawn(", "execFile("]) assert.equal(source.includes(call), false, call);
+  for (const call of ["http.request(", "http.get(", "net.connect(", "spawn(", "execSync(", "fork("]) assert.equal(source.includes(call), false, call);
+  // One process start: the replay script, with -I, a fixed script path from the caller, no shell and a short PATH-only environment.
+  const starts = [...source.matchAll(/execFile\(([^\n]*)/g)].map((m) => m[1]);
+  assert.equal(starts.length, 1);
+  assert.match(starts[0], /^python, \["-I", "-B", file, \.\.\.args\], \{ timeout: timeoutMs, maxBuffer: [^}]*shell: false, env: \{ PATH: /);
+  assert.equal((source.match(/ctx\.runScript\(/g) || []).length, 1, "the script runner is called from one place");
+  assert.match(source, /ctx\.runScript\(path\.join\(ctx\.scriptsDir, "replay_run\.py"\), \[slug, path\.join\(ctx\.seedDir, "replay", `\$\{slug\}\.json`\)\], 20000\)/);
   // The one outgoing call is ctx.fetch, made only in gatewayCall, to the gateway origin the gateway proved.
   assert.deepEqual([...source.matchAll(/([\w.]*)fetch\(/g)].map((m) => m[1]), ["ctx."]);
   // node:http is used only to serve: createServer, never a client call.

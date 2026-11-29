@@ -5,7 +5,7 @@ import json
 SCHEMA = 1
 STATES = ("Possessed", "Dead", "Haunted", "Restless", "Alive")
 STATE_RANK = {name: index for index, name in enumerate(STATES)}
-VERSION_SOURCES = ("declared", "lock", "cache", "registry-today")
+VERSION_SOURCES = ("declared", "lock", "cache", "registry-today", "recorded")
 ROUND_STATUSES = ("complete", "partial", "failed", "late-complete")
 TARGET_STATUSES = ("ok", "unavailable")
 TARGET_KINDS = ("repository", "workspace")

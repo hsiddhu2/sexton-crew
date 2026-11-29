@@ -58,7 +58,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 #### Acceptance Criteria
 
 1. WHILE Demo mode is on, THE app SHALL show seeded Targets, a seeded overnight Change list, a seeded Brief, a seeded Night log and the two Replays, all read from files in `seed/`.
-2. WHILE Demo mode is on, THE app SHALL make no network call, no model call and no call to Sexton, and SHALL need no token.
+2. WHILE Demo mode is on, THE app SHALL make no network call, no model call and no call to Sexton, and SHALL need no token. The one exception is the action "Run it with the Judge" on a Replay (Requirement 12.9), which says before it runs that it wakes the Judge once.
 3. WHILE Demo mode is on, THE nightly job SHALL not scan and SHALL not wake the Judge. It SHALL write one Night log line saying it is in demo mode.
 4. WHILE Demo mode is on, THE page SHALL say "Demo data" on every view that shows seeded values, in words, once per view.
 5. WHEN the owner turns Demo mode off, THE app SHALL show an empty state that names the next step (add a Repository target or turn on the Workspace target) and SHALL NOT show seeded values as if they were real.
@@ -208,8 +208,13 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 1. THE app SHALL carry the two replay files of Sexton's replay data (axios and keyv) in `seed/replay/`, unchanged.
 2. THE Replay view SHALL state only the times, names and facts that are in the replay file's `replay` object (title, summary, sources, steps, why) and in its `report` and `timelines`.
 3. THE Replay view SHALL show each Step's title, what happened and what Sexton shows, and SHALL open at Step 1 and move only on a press.
-4. THE Replay view SHALL say "Reconstructed from public reports. Not a live scan." once, and SHALL list the replay's sources as links.
-5. THE Replay view SHALL make no network call and no model call.
+4. EVERY Replay screen SHALL say "Recorded registry history. Reconstructed from public reports. Not a live scan." once, and the story view SHALL list the replay's sources as links.
+5. THE Replay view SHALL make no network call and no model call, except the action of 12.9.
+6. FOR EACH Replay, THE app SHALL build the Snapshot before the bad release and the Snapshot after it from the replay file's recorded timeline and report only. A package's signals SHALL be the report's signals only when the report describes that exact version at that exact time, and none otherwise.
+7. WHEN the owner presses "Replay this night", THE app SHALL feed the two Snapshots through the same diff and gate a Round uses, and SHALL check a stored Brief, written in advance in the Judge's format, with the same Brief checks the Writer applies to the Judge. THE page SHALL show the two Snapshots, the Changes, which ones are material and the Brief as the checks left it, and SHALL say that the Judge did not write the stored Brief.
+8. A Replay SHALL write only under `data/replay`. It SHALL NOT write the Evidence, Snapshot or config folders.
+9. THE action "Run it with the Judge" SHALL say before it runs that it wakes the Judge once, SHALL need a second press, and SHALL wake the Judge once for that replay run. THE Writer SHALL check the Judge's Brief with the same Brief checks.
+10. WHEN the replay file holds both the time of the first bad signal and the publication time of an advisory, THE page SHALL show the minutes between them, computed in code. Otherwise it SHALL show no number.
 
 ### Requirement 13: A Round the machine missed (Tier 1)
 

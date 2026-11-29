@@ -24,6 +24,8 @@ TIME_LIMIT_SECONDS = JOB_SECONDS - WRITER_WAIT_SECONDS - WAKE_MARGIN_SECONDS
 MIN_SCAN_SECONDS = 30
 REPO_URL = re.compile(r"^https://github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9._-]{1,100})$")
 MAX_SCAN_BYTES = 4500000
+REPLAY_SLUGS = ("axios", "keyv")
+REPLAY_RUN_ID = re.compile(r"^\d{10,16}-[0-9a-f]{6}$")
 
 
 class Paths:
@@ -38,6 +40,8 @@ class Paths:
         self.waivers_file = os.path.join(self.config, "waivers.json")
         self.lock_file = os.path.join(self.runtime, "round.lock")
         self.request_file = os.path.join(self.runtime, "request.json")
+        self.replay_request = os.path.join(self.runtime, "replay-judge.json")
+        self.replay = os.path.join(data_dir, "replay")
         self.nightlog = os.path.join(self.snapshots, "nightlog.jsonl")
 
 
@@ -123,6 +127,7 @@ def execute(env):
     config, problem = cfg.load(paths.config_file)
     tz = config["timezone"]
     night_today = due.local_night(now, tz)
+    replay_judge(env)
     if problem:
         text = "Rounds did not start. %s. Open the page and reset the configuration." % problem
         if not already_logged(paths, text, night_today, tz):
@@ -165,6 +170,44 @@ def execute(env):
         return run_round(env, config, decision, repos, cap_lines, history)
     finally:
         lock.release()
+
+
+def replay_judge(env):
+    """The owner pressed "Run it with the Judge" on a replay. Wake the Judge once for that replay, then go on as usual.
+
+    The replay folder is not a protected folder. The Judge reads the replay's input there and writes its Brief there.
+    The Writer checks that Brief with the same Brief checks as a Round's. Nothing here touches evidence, snapshots or config.
+    """
+    paths = env.paths
+    try:
+        with open(paths.replay_request, encoding="utf-8") as handle:
+            asked = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    try:
+        os.remove(paths.replay_request)
+    except FileNotFoundError:
+        pass
+    slug, run_id = str(asked.get("slug", "")), str(asked.get("runId", ""))
+    if slug not in REPLAY_SLUGS or not REPLAY_RUN_ID.match(run_id):
+        return None
+    folder = os.path.join(paths.replay, slug, run_id)
+    marker = os.path.join(folder, "woke.json")
+    try:
+        with open(os.path.join(folder, "judge-input.json"), encoding="utf-8") as handle:
+            night = str(json.load(handle).get("night", ""))[:10]
+    except (OSError, ValueError):
+        return None
+    if os.path.exists(marker):
+        return None
+    stage.write_atomic(marker, stage.to_bytes({"id": "replay-%s-%s" % (slug, run_id), "wokenAt": iso(env.now())}))
+    try:
+        env.wake({"roundId": "replay-%s-%s" % (slug, run_id), "night": night, "evidence": folder, "dropbox": folder})
+    except Exception as error:  # the Writer shows the replay's changes as not judged
+        stage.write_atomic(marker, stage.to_bytes({"id": "replay-%s-%s" % (slug, run_id), "failed": True, "reason": redact.safe_line(error, 120)}))
+        return False
+    stage_log(env, [line(env, "info", "The Judge was woken once for the %s replay, because you asked for it." % slug)])
+    return True
 
 
 def run_round(env, config, decision, repos, cap_lines, history):

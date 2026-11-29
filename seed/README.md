@@ -8,6 +8,8 @@ Plain data for Demo mode. No code. Demo mode reads these files and nothing else.
 
 ## The two replays
 
+`replay-briefs/axios.json` and `replay-briefs/keyv.json` are stored Briefs in the Judge's format, written in advance for "Replay this night". The Judge did not write them. The Writer checks them with the same Brief checks it uses for the Judge.
+
 `replay/axios.json` and `replay/keyv.json` are Sexton's own replay files, copied byte for byte. Vigil shows only the times and facts that are in them.
 
 | File here | Source file in the Sexton repository | SHA-256 |

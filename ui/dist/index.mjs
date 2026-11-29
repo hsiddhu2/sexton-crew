@@ -51,6 +51,9 @@ function createApi(transport) {
 		saveConfig: (update) => call("/config", json("PUT", update)),
 		requestRounds: () => call("/rounds/request", json("POST", {})),
 		replay: (slug) => call(`/replay/${encodeURIComponent(slug)}`),
+		runReplay: (slug) => call(`/replay/${encodeURIComponent(slug)}/run`, json("POST", {})),
+		replayRun: (slug, runId) => call(`/replay/${encodeURIComponent(slug)}/run/${encodeURIComponent(runId)}`),
+		askJudgeForReplay: (slug, runId) => call(`/replay/${encodeURIComponent(slug)}/run/${encodeURIComponent(runId)}/judge`, json("POST", {})),
 		roundBrief: (roundId) => call(`/round/${encodeURIComponent(roundId)}/brief`)
 	};
 }
@@ -1418,8 +1421,265 @@ function NightLogSection({ entries, nights, demo, timeZone }) {
 		]
 	});
 }
+// src/components/replay-run.tsx
+var REPLAY_LABEL = "Recorded registry history. Reconstructed from public reports. Not a live scan.";
+var JUDGE_WARNING = "This wakes the Judge once. It is a model call and uses credits. Nothing else is started.";
+var STORED_NOTE = "A stored Brief, written in advance in the Judge's format. The Judge did not write it. The Writer checked it with the same checks as a real Brief.";
+var POLL_MS = 5e3;
+function Side({ title, snap, timeZone }) {
+	const p = snap.targets[0]?.packages[0];
+	if (!p) return null;
+	return /* @__PURE__ */ jsxs("div", {
+		className: "sv-box",
+		children: [
+			/* @__PURE__ */ jsx("h5", {
+				className: "sv-h3",
+				children: title
+			}),
+			/* @__PURE__ */ jsxs("p", { children: [
+				/* @__PURE__ */ jsx("strong", { children: /* @__PURE__ */ jsx(OutsideText, {
+					value: p.name,
+					max: 200
+				}) }),
+				" ",
+				/* @__PURE__ */ jsx("span", {
+					className: "sv-mono",
+					children: /* @__PURE__ */ jsx(OutsideText, {
+						value: p.version,
+						max: 80
+					})
+				}),
+				" ",
+				/* @__PURE__ */ jsx(StateChip, { state: p.state })
+			] }),
+			/* @__PURE__ */ jsxs("p", {
+				className: "sv-note",
+				children: ["Sexton's reason: ", /* @__PURE__ */ jsx(OutsideText, {
+					value: p.reason,
+					max: 300
+				})]
+			}),
+			/* @__PURE__ */ jsxs("p", {
+				className: "sv-meta",
+				children: ["Recorded at ", formatTime(snap.round.startedAt, timeZone)]
+			})
+		]
+	});
+}
+function CheckedBrief({ brief, run, timeZone, note }) {
+	const entries = brief.entries;
+	return /* @__PURE__ */ jsxs("div", { children: [
+		/* @__PURE__ */ jsx("p", {
+			className: "sv-meta",
+			children: note
+		}),
+		/* @__PURE__ */ jsx("p", { children: /* @__PURE__ */ jsx(OutsideText, {
+			value: brief.summary,
+			max: 2e3
+		}) }),
+		entries.map((e) => /* @__PURE__ */ jsx(BriefEntryCard, {
+			entry: {
+				...e,
+				target: run.before.targets[0]?.label ?? e.target
+			},
+			timeZone
+		}, e.changeId)),
+		brief.notes && brief.notes.length ? /* @__PURE__ */ jsx("ul", {
+			className: "sv-note",
+			children: brief.notes.map((n, i) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx(OutsideText, {
+				value: n,
+				max: 300
+			}) }, i))
+		}) : null
+	] });
+}
+function ReplayRunView({ run: first, api, timeZone, onClose }) {
+	const [run, setRun] = useState(first);
+	const [confirming, setConfirming] = useState(false);
+	const [problem, setProblem] = useState(null);
+	const material = new Set(run.material);
+	const waiting = run.judge.state === "asked" || run.judge.state === "reading";
+	useEffect(() => {
+		if (!waiting) return;
+		const timer = setTimeout(async () => {
+			try {
+				setRun(await api.replayRun(run.slug, run.runId));
+			} catch {}
+		}, POLL_MS);
+		return () => clearTimeout(timer);
+	}, [
+		api,
+		run,
+		waiting
+	]);
+	async function askJudge() {
+		setProblem(null);
+		try {
+			const res = await api.askJudgeForReplay(run.slug, run.runId);
+			if (!res.started && res.reason) setProblem(res.reason);
+			setRun(await api.replayRun(run.slug, run.runId));
+		} catch (err) {
+			setProblem(err instanceof ApiError ? err.message : "The Writer could not answer.");
+		}
+		setConfirming(false);
+	}
+	return /* @__PURE__ */ jsxs("article", {
+		className: "sv-box",
+		"aria-label": `${run.title}, run through the real pipeline`,
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "sv-section-head",
+				children: [/* @__PURE__ */ jsx("h3", {
+					className: "sv-h3",
+					children: /* @__PURE__ */ jsx(OutsideText, {
+						value: run.title,
+						max: 200
+					})
+				}), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: "sv-btn sv-btn-small",
+					onClick: onClose,
+					children: "Close the replay"
+				})]
+			}),
+			/* @__PURE__ */ jsx("p", {
+				className: "sv-meta",
+				children: REPLAY_LABEL
+			}),
+			/* @__PURE__ */ jsx("h4", {
+				className: "sv-h3",
+				children: "The two snapshots"
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "sv-replays",
+				children: [/* @__PURE__ */ jsx(Side, {
+					title: "Before",
+					snap: run.before,
+					timeZone
+				}), /* @__PURE__ */ jsx(Side, {
+					title: "After",
+					snap: run.after,
+					timeZone
+				})]
+			}),
+			run.gapMinutes !== null ? /* @__PURE__ */ jsxs("p", { children: [
+				"From the first bad signal to the public advisory: ",
+				/* @__PURE__ */ jsxs("strong", { children: [run.gapMinutes, " minutes"] }),
+				"."
+			] }) : null,
+			/* @__PURE__ */ jsx("h4", {
+				className: "sv-h3",
+				children: "What the diff and the gate found"
+			}),
+			/* @__PURE__ */ jsx("div", {
+				className: "sv-table-wrap",
+				children: /* @__PURE__ */ jsxs("table", {
+					className: "sv-table",
+					children: [/* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsxs("tr", { children: [
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: "Change"
+						}),
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: "From"
+						}),
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: "To"
+						}),
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: "Sent to the Judge"
+						})
+					] }) }), /* @__PURE__ */ jsx("tbody", { children: run.changes.map((c) => /* @__PURE__ */ jsxs("tr", { children: [
+						/* @__PURE__ */ jsx("td", { children: kindText(c.kind) }),
+						/* @__PURE__ */ jsx("td", {
+							className: "sv-mono",
+							children: /* @__PURE__ */ jsx(OutsideText, {
+								value: c.from ?? "none",
+								max: 80
+							})
+						}),
+						/* @__PURE__ */ jsx("td", {
+							className: "sv-mono",
+							children: /* @__PURE__ */ jsx(OutsideText, {
+								value: c.to ?? "none",
+								max: 80
+							})
+						}),
+						/* @__PURE__ */ jsx("td", { children: material.has(c.id) ? "Yes, material" : "No, not material" })
+					] }, c.id)) })]
+				})
+			}),
+			/* @__PURE__ */ jsx("h4", {
+				className: "sv-h3",
+				children: "The Brief, after the Brief checks"
+			}),
+			/* @__PURE__ */ jsx(CheckedBrief, {
+				brief: run.brief,
+				run,
+				timeZone,
+				note: STORED_NOTE
+			}),
+			/* @__PURE__ */ jsx("h4", {
+				className: "sv-h3",
+				children: "Run it with the Judge"
+			}),
+			run.judge.state === "not asked" ? confirming ? /* @__PURE__ */ jsxs("div", {
+				className: "sv-step-nav",
+				role: "group",
+				"aria-label": "Wake the Judge",
+				children: [
+					/* @__PURE__ */ jsx("p", {
+						className: "sv-note",
+						children: JUDGE_WARNING
+					}),
+					/* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: "sv-btn sv-btn-small",
+						onClick: askJudge,
+						children: "Wake the Judge once"
+					}),
+					/* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: "sv-btn sv-btn-small",
+						onClick: () => setConfirming(false),
+						children: "Do not wake it"
+					})
+				]
+			}) : /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsx("p", {
+				className: "sv-note",
+				children: JUDGE_WARNING
+			}), /* @__PURE__ */ jsx("button", {
+				type: "button",
+				className: "sv-btn sv-btn-small",
+				onClick: () => setConfirming(true),
+				children: "Run it with the Judge"
+			})] }) : null,
+			waiting ? /* @__PURE__ */ jsx("p", {
+				role: "status",
+				children: run.judge.state === "asked" ? "The Judge was asked. The rounds job wakes it." : `The Judge is reading, since ${formatTime(run.judge.wokenAt, timeZone)}.`
+			}) : null,
+			run.judge.state === "failed" ? /* @__PURE__ */ jsx("p", {
+				className: "sv-level-error",
+				children: "The Judge could not be started."
+			}) : null,
+			run.judge.brief ? /* @__PURE__ */ jsx(CheckedBrief, {
+				brief: run.judge.brief,
+				run,
+				timeZone,
+				note: run.judge.state === "judged" ? "Written by the Judge. The Writer checked it with the same checks as a real Brief." : "The Judge gave no Brief that passed the checks."
+			}) : null,
+			problem ? /* @__PURE__ */ jsx("p", {
+				className: "sv-level-error",
+				children: problem
+			}) : null
+		]
+	});
+}
 // src/components/replay-view.tsx
-var RECONSTRUCTED = "Reconstructed from public reports. Not a live scan.";
+var RECONSTRUCTED = REPLAY_LABEL;
 function ReplayView({ file, onClose }) {
 	const [step, setStep] = useState(0);
 	const r = file.replay;
@@ -1515,8 +1775,10 @@ function ReplayView({ file, onClose }) {
 	});
 }
 // src/components/replays-section.tsx
-function ReplaysSection({ replays, load }) {
-	const [open, setOpen] = useState(null);
+function ReplaysSection({ replays, api, timeZone = "UTC" }) {
+	const [story, setStory] = useState(null);
+	const [run, setRun] = useState(null);
+	const [busy, setBusy] = useState(null);
 	const [problem, setProblem] = useState(null);
 	return /* @__PURE__ */ jsxs("section", {
 		className: "sv-section",
@@ -1530,13 +1792,20 @@ function ReplaysSection({ replays, load }) {
 					children: "Replays"
 				}), /* @__PURE__ */ jsx("p", {
 					className: "sv-meta",
-					children: RECONSTRUCTED
+					children: REPLAY_LABEL
 				})]
 			}),
-			open ? /* @__PURE__ */ jsx(ReplayView, {
-				file: open,
-				onClose: () => setOpen(null)
-			}) : /* @__PURE__ */ jsx("div", {
+			run ? /* @__PURE__ */ jsx(ReplayRunView, {
+				run,
+				api,
+				timeZone,
+				onClose: () => setRun(null)
+			}) : null,
+			story ? /* @__PURE__ */ jsx(ReplayView, {
+				file: story,
+				onClose: () => setStory(null)
+			}) : null,
+			story || run ? null : /* @__PURE__ */ jsx("div", {
 				className: "sv-replays",
 				children: replays.map((r) => /* @__PURE__ */ jsxs("div", {
 					className: "sv-box",
@@ -1547,24 +1816,42 @@ function ReplaysSection({ replays, load }) {
 						}),
 						/* @__PURE__ */ jsx("p", {
 							className: "sv-note",
-							children: "Told step by step from Sexton's own replay file."
+							children: "Runs the recorded snapshots through the same diff, gate and Brief checks as a real round. No network call and no model call."
 						}),
-						/* @__PURE__ */ jsxs("button", {
-							type: "button",
-							className: "sv-btn sv-btn-small",
-							onClick: async () => {
-								setProblem(null);
-								try {
-									setOpen(await load(r.slug));
-								} catch {
-									setProblem("The replay file could not be read.");
-								}
-							},
-							children: [
-								"Open the ",
-								r.slug,
-								" replay"
-							]
+						/* @__PURE__ */ jsxs("div", {
+							className: "sv-step-nav",
+							children: [/* @__PURE__ */ jsx("button", {
+								type: "button",
+								className: "sv-btn sv-btn-small",
+								disabled: busy !== null,
+								onClick: async () => {
+									setProblem(null);
+									setBusy(r.slug);
+									try {
+										setRun(await api.runReplay(r.slug));
+									} catch (err) {
+										setProblem(err instanceof ApiError ? err.message : "The replay could not run.");
+									}
+									setBusy(null);
+								},
+								children: busy === r.slug ? "Replaying the night" : `Replay this night: ${r.slug}`
+							}), /* @__PURE__ */ jsxs("button", {
+								type: "button",
+								className: "sv-btn sv-btn-small",
+								onClick: async () => {
+									setProblem(null);
+									try {
+										setStory(await api.replay(r.slug));
+									} catch {
+										setProblem("The replay file could not be read.");
+									}
+								},
+								children: [
+									"Read the ",
+									r.slug,
+									" story step by step"
+								]
+							})]
 						})
 					]
 				}, r.slug))
@@ -2035,7 +2322,8 @@ function VigilPage({ api, now = () => /* @__PURE__ */ new Date() }) {
 				}),
 				/* @__PURE__ */ jsx(ReplaysSection, {
 					replays: doc.replays ?? [],
-					load: api.replay
+					api,
+					timeZone: tz
 				}),
 				/* @__PURE__ */ jsx(SettingsSection, {
 					ref: settingsHeading,

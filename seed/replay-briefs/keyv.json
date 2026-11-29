@@ -1,0 +1,22 @@
+{
+  "night": "2026-08-04",
+  "entries": [
+    {
+      "changeId": "f3c93eea4f9a60023c64395e71a4f48262a3b2736c58e9dc7c0c29d959d10dbe",
+      "verdict": "alarm",
+      "reason": "newInstallScript shows that keyv 6.0.0 added an install script that 5.6.0 did not have. Installing it runs code. Provenance was still valid, so provenance alone did not flag it.",
+      "signal": "newInstallScript",
+      "sourceUrl": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+      "fetchedAt": "2026-08-04T09:35:00.763Z"
+    },
+    {
+      "changeId": "26cec8d5403ab17befd567b681b092d238d6ae93d13f3a3d0a26334f6031f738",
+      "verdict": "alarm",
+      "reason": "Sexton now scores keyv Possessed. The signal behind it is newInstallScript: an install script appeared in 6.0.0.",
+      "signal": "newInstallScript",
+      "sourceUrl": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+      "fetchedAt": "2026-08-04T09:35:00.763Z"
+    }
+  ],
+  "summary": "Two alarms for keyv. Version 6.0.0 added an install script that 5.6.0 did not have, so installing it runs code. Both rest on the newInstallScript signal, recorded at 09:35 UTC on 4 August 2026."
+}

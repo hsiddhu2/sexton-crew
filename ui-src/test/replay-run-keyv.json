@@ -1,0 +1,391 @@
+{
+  "schema": 1,
+  "slug": "keyv",
+  "runId": "1795935600000-47a6c2",
+  "label": "Recorded registry history",
+  "title": "Replay: keyv npm compromise, 4 August 2026",
+  "ranAt": "2026-11-29T07:00:00.000Z",
+  "before": {
+    "night": "2026-08-04",
+    "round": {
+      "endedAt": "2026-08-04T08:35:00.763Z",
+      "id": "2026-08-04-1",
+      "startedAt": "2026-08-04T08:35:00.763Z",
+      "status": "complete",
+      "trigger": "replay"
+    },
+    "schema": 1,
+    "targets": [
+      {
+        "id": "replay-keyv",
+        "kind": "repository",
+        "label": "keyv, recorded registry history",
+        "packages": [
+          {
+            "name": "keyv",
+            "reason": "no rule matched",
+            "signals": {},
+            "state": "Alive",
+            "version": "5.6.0",
+            "versionSource": "recorded"
+          }
+        ],
+        "status": "ok"
+      }
+    ]
+  },
+  "after": {
+    "night": "2026-08-04",
+    "round": {
+      "endedAt": "2026-08-04T09:35:00.763Z",
+      "id": "2026-08-04-2",
+      "startedAt": "2026-08-04T09:35:00.763Z",
+      "status": "complete",
+      "trigger": "replay"
+    },
+    "schema": 1,
+    "targets": [
+      {
+        "id": "replay-keyv",
+        "kind": "repository",
+        "label": "keyv, recorded registry history",
+        "packages": [
+          {
+            "name": "keyv",
+            "reason": "install script added in 6.0.0",
+            "signals": {
+              "advisories": {
+                "available": false,
+                "fetchedAt": "2026-08-04T09:35:00.763Z",
+                "reason": "not in public reports",
+                "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+                "value": null
+              },
+              "deprecated": {
+                "available": false,
+                "fetchedAt": "2026-08-04T09:35:00.763Z",
+                "reason": "not in public reports",
+                "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+                "value": null
+              },
+              "hasInstallScript": {
+                "available": true,
+                "fetchedAt": "2026-08-04T09:35:00.763Z",
+                "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+                "value": true
+              },
+              "lastPublish": {
+                "available": true,
+                "fetchedAt": "2026-08-04T09:35:00.763Z",
+                "source": "https://registry.npmjs.org/keyv",
+                "value": "2026-08-04T09:35:00.763Z"
+              },
+              "maintainerChange": {
+                "available": false,
+                "fetchedAt": "2026-08-04T09:35:00.763Z",
+                "reason": "not in public reports",
+                "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+                "value": null
+              },
+              "maintainers": {
+                "available": false,
+                "fetchedAt": "2026-08-04T09:35:00.763Z",
+                "reason": "not in public reports",
+                "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+                "value": null
+              },
+              "newDependency": {
+                "available": false,
+                "fetchedAt": "2026-08-04T09:35:00.763Z",
+                "reason": "not in public reports",
+                "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+                "value": null
+              },
+              "newInstallScript": {
+                "available": true,
+                "fetchedAt": "2026-08-04T09:35:00.763Z",
+                "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+                "value": [
+                  {
+                    "publishTime": "2026-08-04T09:35:00.763Z",
+                    "version": "6.0.0"
+                  }
+                ]
+              },
+              "provenance": {
+                "available": true,
+                "fetchedAt": "2026-08-04T09:35:00.763Z",
+                "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+                "value": {
+                  "predicateType": null,
+                  "present": true
+                }
+              },
+              "provenanceRegression": {
+                "available": true,
+                "fetchedAt": "2026-08-04T09:35:00.763Z",
+                "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+                "value": {
+                  "snapshotCaptureTime": "2026-08-04T09:35:00.763Z",
+                  "status": "no-regression"
+                }
+              },
+              "publisherChange": {
+                "available": true,
+                "fetchedAt": "2026-08-04T09:35:00.763Z",
+                "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+                "value": {
+                  "earlier": {
+                    "method": "trusted-publisher",
+                    "publishTime": "2026-08-03T19:21:08.158Z",
+                    "publisher": "GitHub Actions",
+                    "version": "6.0.0-rc.1"
+                  },
+                  "installed": {
+                    "method": "trusted-publisher",
+                    "publishTime": "2026-08-04T09:35:00.763Z",
+                    "publisher": "GitHub Actions",
+                    "version": "6.0.0"
+                  },
+                  "status": "same"
+                }
+              },
+              "transitiveReach": {
+                "available": false,
+                "fetchedAt": "2026-08-04T09:35:00.763Z",
+                "reason": "not in public reports",
+                "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+                "value": null
+              }
+            },
+            "state": "Possessed",
+            "version": "6.0.0",
+            "versionSource": "recorded"
+          }
+        ],
+        "status": "ok"
+      }
+    ]
+  },
+  "changes": [
+    {
+      "from": "5.6.0",
+      "id": "f3c93eea4f9a60023c64395e71a4f48262a3b2736c58e9dc7c0c29d959d10dbe",
+      "kind": "new-install-script",
+      "package": "keyv",
+      "possessing": true,
+      "severity": null,
+      "signals": [
+        {
+          "available": true,
+          "fetchedAt": "2026-08-04T09:35:00.763Z",
+          "name": "newInstallScript",
+          "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+          "value": [
+            {
+              "publishTime": "2026-08-04T09:35:00.763Z",
+              "version": "6.0.0"
+            }
+          ]
+        },
+        {
+          "available": true,
+          "fetchedAt": "2026-08-04T09:35:00.763Z",
+          "name": "hasInstallScript",
+          "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+          "value": true
+        }
+      ],
+      "state": "Possessed",
+      "target": "replay-keyv",
+      "targetKind": "repository",
+      "to": "6.0.0",
+      "triage": {
+        "reach": 0,
+        "severity": 0
+      }
+    },
+    {
+      "from": "Alive",
+      "id": "26cec8d5403ab17befd567b681b092d238d6ae93d13f3a3d0a26334f6031f738",
+      "kind": "state-changed",
+      "package": "keyv",
+      "possessing": false,
+      "severity": null,
+      "signals": [
+        {
+          "available": true,
+          "fetchedAt": "2026-08-04T09:35:00.763Z",
+          "name": "lastPublish",
+          "source": "https://registry.npmjs.org/keyv",
+          "value": "2026-08-04T09:35:00.763Z"
+        },
+        {
+          "available": false,
+          "fetchedAt": "2026-08-04T09:35:00.763Z",
+          "name": "deprecated",
+          "reason": "not in public reports",
+          "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+          "value": null
+        },
+        {
+          "available": false,
+          "fetchedAt": "2026-08-04T09:35:00.763Z",
+          "name": "advisories",
+          "reason": "not in public reports",
+          "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+          "value": null
+        },
+        {
+          "available": false,
+          "fetchedAt": "2026-08-04T09:35:00.763Z",
+          "name": "maintainerChange",
+          "reason": "not in public reports",
+          "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+          "value": null
+        },
+        {
+          "available": true,
+          "fetchedAt": "2026-08-04T09:35:00.763Z",
+          "name": "newInstallScript",
+          "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+          "value": [
+            {
+              "publishTime": "2026-08-04T09:35:00.763Z",
+              "version": "6.0.0"
+            }
+          ]
+        }
+      ],
+      "state": "Possessed",
+      "target": "replay-keyv",
+      "targetKind": "repository",
+      "to": "Possessed",
+      "triage": {
+        "reach": 0,
+        "severity": 0
+      }
+    },
+    {
+      "from": "5.6.0",
+      "id": "036a33a6af0b364024c71151ccd15840f248ac5df7abce1d4130b9c050f12a6c",
+      "kind": "version-changed",
+      "package": "keyv",
+      "possessing": false,
+      "severity": null,
+      "signals": [
+        {
+          "available": true,
+          "fetchedAt": "2026-08-04T09:35:00.763Z",
+          "name": "lastPublish",
+          "source": "https://registry.npmjs.org/keyv",
+          "value": "2026-08-04T09:35:00.763Z"
+        },
+        {
+          "available": true,
+          "fetchedAt": "2026-08-04T09:35:00.763Z",
+          "name": "publisherChange",
+          "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+          "value": {
+            "earlier": {
+              "method": "trusted-publisher",
+              "publishTime": "2026-08-03T19:21:08.158Z",
+              "publisher": "GitHub Actions",
+              "version": "6.0.0-rc.1"
+            },
+            "installed": {
+              "method": "trusted-publisher",
+              "publishTime": "2026-08-04T09:35:00.763Z",
+              "publisher": "GitHub Actions",
+              "version": "6.0.0"
+            },
+            "status": "same"
+          }
+        },
+        {
+          "available": true,
+          "fetchedAt": "2026-08-04T09:35:00.763Z",
+          "name": "provenance",
+          "source": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+          "value": {
+            "predicateType": null,
+            "present": true
+          }
+        }
+      ],
+      "state": "Possessed",
+      "target": "replay-keyv",
+      "targetKind": "repository",
+      "to": "6.0.0",
+      "triage": {
+        "reach": 0,
+        "severity": 0
+      }
+    }
+  ],
+  "material": [
+    "f3c93eea4f9a60023c64395e71a4f48262a3b2736c58e9dc7c0c29d959d10dbe",
+    "26cec8d5403ab17befd567b681b092d238d6ae93d13f3a3d0a26334f6031f738"
+  ],
+  "notMaterial": 1,
+  "firstBadAt": "2026-08-04T09:35:00.763Z",
+  "advisoryAt": null,
+  "gapMinutes": null,
+  "brief": {
+    "schema": 1,
+    "night": "2026-08-04",
+    "roundId": "replay-keyv",
+    "kind": "judged",
+    "writtenBy": "stored",
+    "finishedAt": "2026-08-04T09:35:00.763Z",
+    "roundStatus": "complete",
+    "counts": {
+      "changes": 3,
+      "keptQuiet": 0,
+      "leftOut": 0,
+      "material": 2,
+      "notMaterial": 1,
+      "packages": 1,
+      "targets": 1
+    },
+    "entries": [
+      {
+        "changeId": "f3c93eea4f9a60023c64395e71a4f48262a3b2736c58e9dc7c0c29d959d10dbe",
+        "target": "replay-keyv",
+        "package": "keyv",
+        "kind": "new-install-script",
+        "from": "5.6.0",
+        "to": "6.0.0",
+        "verdict": "alarm",
+        "reason": "newInstallScript shows that keyv 6.0.0 added an install script that 5.6.0 did not have. Installing it runs code. Provenance was still valid, so provenance alone did not flag it.",
+        "signal": "newInstallScript",
+        "sourceUrl": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+        "fetchedAt": "2026-08-04T09:35:00.763Z"
+      },
+      {
+        "changeId": "26cec8d5403ab17befd567b681b092d238d6ae93d13f3a3d0a26334f6031f738",
+        "target": "replay-keyv",
+        "package": "keyv",
+        "kind": "state-changed",
+        "from": "Alive",
+        "to": "Possessed",
+        "verdict": "alarm",
+        "reason": "Sexton now scores keyv Possessed. The signal behind it is newInstallScript: an install script appeared in 6.0.0.",
+        "signal": "newInstallScript",
+        "sourceUrl": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/",
+        "fetchedAt": "2026-08-04T09:35:00.763Z"
+      }
+    ],
+    "summary": "Two alarms for keyv. Version 6.0.0 added an install script that 5.6.0 did not have, so installing it runs code. Both rest on the newInstallScript signal, recorded at 09:35 UTC on 4 August 2026.",
+    "firstLook": [],
+    "keptQuiet": [],
+    "leftOut": 0,
+    "notes": [],
+    "writtenAt": "2026-11-29T07:00:00.000Z",
+    "label": "Recorded registry history",
+    "stored": true
+  },
+  "judge": {
+    "state": "not asked"
+  }
+}

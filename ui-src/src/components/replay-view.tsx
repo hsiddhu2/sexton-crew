@@ -2,7 +2,9 @@ import { useState } from "react";
 import type { ReplayFile } from "../types";
 import { OutsideText } from "./outside-text";
 
-export const RECONSTRUCTED = "Reconstructed from public reports. Not a live scan.";
+import { REPLAY_LABEL } from "./replay-run";
+
+export const RECONSTRUCTED = REPLAY_LABEL;
 
 // One Replay, told from Sexton's replay file only. Opens at Step 1 and moves only on a press. Requirement 12.
 export function ReplayView({ file, onClose }: { readonly file: ReplayFile; readonly onClose: () => void }) {
