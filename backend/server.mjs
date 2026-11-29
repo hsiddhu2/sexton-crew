@@ -798,6 +798,69 @@ export async function loadConfig(ctx) {
   return { config: merged.config, stored: true };
 }
 
+// ---------------------------------------------------------------- keep a change quiet (Requirement 16)
+
+export const QUIET_MAX_REASON = 300;
+export const QUIET_MAX_DAYS = 90;
+export const QUIET_MAX = 200;
+
+// The bounds of Requirement 16.1. The words never say "waiver" (Requirement 16.7).
+export function quietProblems({ reason, expiresAt }, now) {
+  const out = [];
+  if (typeof reason !== "string" || reason.trim().length < 1 || reason.length > QUIET_MAX_REASON) out.push(`Give a reason of 1 to ${QUIET_MAX_REASON} characters.`);
+  const end = typeof expiresAt === "string" && expiresAt.length <= 40 ? Date.parse(expiresAt) : NaN;
+  if (Number.isNaN(end)) out.push("Give the date the quiet ends.");
+  else if (!(end > now)) out.push("The date the quiet ends must be in the future.");
+  else if (end > now + QUIET_MAX_DAYS * DAY_MS) out.push(`The date the quiet ends must be at most ${QUIET_MAX_DAYS} days away.`);
+  return out;
+}
+
+export async function loadQuiet(ctx) {
+  const value = await readJson(ctx.fsp, ctx.lay.waiversFile, { waivers: [] }).catch(() => ({ waivers: [] }));
+  const items = Array.isArray(value) ? value : Array.isArray(value && value.waivers) ? value.waivers : [];
+  return items.filter((w) => w && typeof w === "object" && typeof w.id === "string");
+}
+
+async function saveQuiet(ctx, items) {
+  await writeAtomic(ctx.fsp, ctx.lay.waiversFile, JSON.stringify({ schema: 1, waivers: items }, null, 2) + "\n");
+}
+
+// The list the page shows: what is kept quiet now, soonest end first. An ended one is not listed.
+export async function activeQuiet(ctx) {
+  return (await loadQuiet(ctx)).filter((w) => Date.parse(w.expiresAt) > ctx.now()).sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt));
+}
+
+async function latestMaterial(ctx) {
+  const file = await latestFile(ctx, "changes-");
+  if (!file) return [];
+  const doc = await readJson(ctx.fsp, file, null);
+  const material = new Set((doc && doc.material) || []);
+  return ((doc && doc.changes) || []).filter((c) => c && material.has(c.id));
+}
+
+export async function addQuiet(ctx, body) {
+  const { config } = await loadConfig(ctx);
+  if (config.demoMode) return { status: 409, body: { error: "This is Demo data. Turn Demo mode off to keep a real change quiet." } };
+  const change = (await latestMaterial(ctx)).find((c) => c.id === body.changeId);
+  if (!change) return { status: 400, body: { errors: ["Only a material change of the latest round can be kept quiet."] } };
+  const problems = quietProblems(body, ctx.now());
+  if (problems.length) return { status: 400, body: { errors: problems } };
+  const items = (await loadQuiet(ctx)).filter((w) => Date.parse(w.expiresAt) > ctx.now() && !(w.package === change.package && w.target === change.target && w.kind === change.kind));
+  if (items.length >= QUIET_MAX) return { status: 400, body: { errors: [`At most ${QUIET_MAX} changes can be kept quiet.`] } };
+  const item = { id: crypto.randomBytes(8).toString("hex"), package: change.package, target: change.target, kind: change.kind, reason: body.reason.trim(), createdAt: new Date(ctx.now()).toISOString(), expiresAt: new Date(Date.parse(body.expiresAt)).toISOString() };
+  await saveQuiet(ctx, [...items, item]);
+  return { status: 201, body: item };
+}
+
+export async function removeQuiet(ctx, id) {
+  const { config } = await loadConfig(ctx);
+  if (config.demoMode) return { status: 409, body: { error: "This is Demo data. Turn Demo mode off to change what is kept quiet." } };
+  const items = await loadQuiet(ctx);
+  if (!items.some((w) => w.id === id)) return { status: 404, body: { error: "Nothing kept quiet has that id." } };
+  await saveQuiet(ctx, items.filter((w) => w.id !== id));
+  return { status: 200, body: { removed: id } };
+}
+
 // ---------------------------------------------------------------- seed data and routes
 
 export async function loadSeed(ctx) {
@@ -842,7 +905,8 @@ export async function stateDocument(ctx) {
   if (unreadable) return { ...base, demo: false, configProblem: unreadable, next: "Reset the configuration." };
   if (config.demoMode) {
     const seed = await loadSeed(ctx);
-    return { ...base, replays: seed.replays, demo: true, label: "Demo data", targets: seed.targets, changes: seed.changes, brief: seed.brief, nightlog: seed.nightlog };
+    const quiet = (seed.brief.keptQuiet || []).map((k) => ({ id: k.waiver.id, package: k.change.package, target: k.change.target, kind: k.change.kind, reason: k.waiver.reason, expiresAt: k.waiver.expiresAt }));
+    return { ...base, replays: seed.replays, demo: true, label: "Demo data", targets: seed.targets, changes: seed.changes, brief: seed.brief, nightlog: seed.nightlog, quiet };
   }
   const snapFile = await latestFile(ctx, "snapshot-");
   const briefFile = await latestFile(ctx, "brief-");
@@ -859,6 +923,7 @@ export async function stateDocument(ctx) {
     changes: changes ? changes : { changes: [], material: [], keptQuiet: [] },
     brief: briefFile ? await readJson(ctx.fsp, briefFile) : null,
     nightlog: await readNightlog(ctx),
+    quiet: await activeQuiet(ctx),
     history: await roundHistory(ctx),
     judging: await judgingRound(ctx),
     running: await runningRound(ctx),
@@ -1055,6 +1120,22 @@ export async function handle(ctx, req) {
     match = /^\/replay\/(axios|keyv)\/run\/(\d{10,16}-[0-9a-f]{6})\/judge$/.exec(route);
     if (method === "POST" && match) {
       const result = await replayAskJudge(ctx, match[1], match[2]);
+      return reply(result.status, result.body);
+    }
+    if (method === "POST" && route === "/waiver") {
+      let body;
+      try {
+        body = JSON.parse(req.body || "");
+      } catch {
+        return reply(400, { error: "The body is not JSON." });
+      }
+      if (!body || typeof body !== "object") return reply(400, { error: "The body is not an object." });
+      const result = await addQuiet(ctx, body);
+      return reply(result.status, result.body);
+    }
+    match = /^\/waiver\/([0-9a-f]{16}|[a-z0-9-]{1,40})$/.exec(route);
+    if (method === "DELETE" && match) {
+      const result = await removeQuiet(ctx, match[1]);
       return reply(result.status, result.body);
     }
     if (method === "POST" && route === "/fool") {

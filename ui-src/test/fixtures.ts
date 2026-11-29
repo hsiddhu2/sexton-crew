@@ -23,6 +23,7 @@ export function demoState(): StateDoc {
     changes: seedJson("changes.json"),
     brief: seedJson("brief.json"),
     nightlog: seedJson("nightlog.json"),
+    quiet: seedJson<{ keptQuiet: { change: { package: string; target: string; kind: string }; waiver: { id: string; reason: string; expiresAt: string } }[] }>("brief.json").keptQuiet.map((k) => ({ id: k.waiver.id, package: k.change.package, target: k.change.target, kind: k.change.kind, reason: k.waiver.reason, expiresAt: k.waiver.expiresAt })),
     replays: [
       { slug: "axios", title: seedJson<{ replay: { title: string } }>("replay/axios.json").replay.title },
       { slug: "keyv", title: seedJson<{ replay: { title: string } }>("replay/keyv.json").replay.title },

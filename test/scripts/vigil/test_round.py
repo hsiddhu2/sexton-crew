@@ -127,6 +127,20 @@ class MaterialChange(Setup):
         brief = jload(os.path.join(self.data, "snapshots", "brief-2026-11-28-1.json"))
         self.assertEqual(brief["keptQuiet"][0]["waiver"]["reason"], "known")
 
+    def test_with_a_fake_clock_a_change_kept_quiet_wakes_the_judge_again_once_the_quiet_ends(self):
+        set_config(self.data, repositories=[REPO])
+        quiet = {"id": "w", "package": "alpha", "target": "repo-hsiddhu2-sexton-demo", "kind": "state-changed", "reason": "known", "expiresAt": "2026-11-30T06:00:00Z"}
+        write_json(os.path.join(self.data, "config", "waivers.json"), {"schema": 1, "waivers": [quiet]})
+        self.run_at(NIGHT1)
+        self.sexton.overrides["alpha"] = {"state": "Dead"}
+        kept = self.run_at(NIGHT2)
+        self.assertEqual((kept["material"], kept["woke"]), (0, False), "before the end the change is kept quiet")
+        self.sexton.overrides["alpha"] = {"state": "Alive"}
+        self.run_at("2026-11-29T06:00:00Z")
+        self.sexton.overrides["alpha"] = {"state": "Dead"}
+        again = self.run_at("2026-11-30T06:00:00Z")
+        self.assertEqual((again["material"], again["woke"]), (1, True), "at the end the same change goes to the Judge")
+
     def test_a_judge_that_cannot_be_started_is_a_log_line_and_a_marker(self):
         set_config(self.data, repositories=[REPO])
         self.run_at(NIGHT1)

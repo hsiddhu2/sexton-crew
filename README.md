@@ -4,7 +4,7 @@ Each morning, tell me which npm dependency changed hands or behaviour overnight,
 
 Sexton Vigil is a Kiro Crew app, built on [Sexton](https://github.com/hsiddhu2/sexton). Every night a scheduled job, with no model call, scans the repositories you watch and the npm packages behind your MCP servers and installed Crew apps, stores a dated snapshot and compares it with the last one. An agent wakes only when something that matters changed. It judges each change as alarm, watch or ignore and writes a morning brief.
 
-**Status: in progress.** The nightly job, the Writer, the Judge, the page and Demo mode work on Kiro Crew 0.13.1. The fixer, waivers and the other Tier 2 parts are not built. Nothing is published.
+**Status: in progress.** The nightly job, the Writer, the Judge, the page and Demo mode work on Kiro Crew 0.13.1. You can keep a change quiet until a date, with a reason. The fixer and the Crew surfaces are not built. Nothing is published.
 
 ## Sexton
 

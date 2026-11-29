@@ -1,4 +1,4 @@
-import type { Brief, Config, DemoRound, FoolResult, ReplayFile, ReplayRun, StateDoc } from "./types";
+import type { Brief, Config, DemoRound, FoolResult, QuietItem, ReplayFile, ReplayRun, StateDoc } from "./types";
 
 // The page talks only to the app's own Writer, through the gateway. It never calls a registry or GitHub.
 export const API_BASE = "/apps/sexton-vigil/api";
@@ -53,6 +53,8 @@ export function createApi(transport: Transport) {
     saveConfig: (update: Partial<Config>) => call<Config>("/config", json("PUT", update)),
     requestRounds: () => call<{ demo?: boolean; requested: boolean; started?: boolean; reason?: string | null; round?: DemoRound }>("/rounds/request", json("POST", {})),
     replay: (slug: string) => call<ReplayFile>(`/replay/${encodeURIComponent(slug)}`),
+    keepQuiet: (changeId: string, reason: string, expiresAt: string) => call<QuietItem>("/waiver", json("POST", { changeId, reason, expiresAt })),
+    stopQuiet: (id: string) => call<{ removed: string }>(`/waiver/${encodeURIComponent(id)}`, { method: "DELETE" }),
     fool: () => call<FoolResult>("/fool", json("POST", {})),
     runReplay: (slug: string) => call<ReplayRun>(`/replay/${encodeURIComponent(slug)}/run`, json("POST", {})),
     replayRun: (slug: string, runId: string) => call<ReplayRun>(`/replay/${encodeURIComponent(slug)}/run/${encodeURIComponent(runId)}`),

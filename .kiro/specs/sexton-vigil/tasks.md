@@ -70,8 +70,9 @@ Every task names the requirements it implements and its tier. Property tests car
   - Change the design where a result differs, before building Tier 2.
   - _Requirements: 13.2, 10.1, 11.3, 8.1_
 
-- [ ] 13. Waivers (Tier 2)
+- [x] 13. Waivers (Tier 2)
   - Writer routes with the bounds of R16.1, page list and removal, gate uses active Waivers, expiry test with a fake clock.
+  - Built: the page's "Keep a change quiet" box (a control on each material change, a reason of 1 to 300 characters, an end date at most 90 days away, the list kept quiet by you with "Stop keeping it quiet"). Tests: P15 in the Writer, the routes, the list leaving at its end date on a fake clock, a Round that keeps a change quiet and then wakes the Judge for it once the quiet ends, Demo mode refusing both routes.
   - _Requirements: 16.1 to 16.6, 7.4_
 
 - [ ] 14. Fixer (Tier 2)

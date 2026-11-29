@@ -51,6 +51,12 @@ function createApi(transport) {
 		saveConfig: (update) => call("/config", json("PUT", update)),
 		requestRounds: () => call("/rounds/request", json("POST", {})),
 		replay: (slug) => call(`/replay/${encodeURIComponent(slug)}`),
+		keepQuiet: (changeId, reason, expiresAt) => call("/waiver", json("POST", {
+			changeId,
+			reason,
+			expiresAt
+		})),
+		stopQuiet: (id) => call(`/waiver/${encodeURIComponent(id)}`, { method: "DELETE" }),
 		fool: () => call("/fool", json("POST", {})),
 		runReplay: (slug) => call(`/replay/${encodeURIComponent(slug)}/run`, json("POST", {})),
 		replayRun: (slug, runId) => call(`/replay/${encodeURIComponent(slug)}/run/${encodeURIComponent(runId)}`),
@@ -1002,6 +1008,176 @@ function FoolBox({ api }) {
 					})
 				}), /* @__PURE__ */ jsx("ul", { children: e.problems.map((p) => /* @__PURE__ */ jsxs("li", { children: ["Refused: ", p] }, p)) })] }, i)) })]
 			}) : null,
+			problem ? /* @__PURE__ */ jsx("p", {
+				className: "sv-level-error",
+				children: problem
+			}) : null
+		]
+	});
+}
+// src/components/keep-quiet.tsx
+var DEMO_QUIET = "This is Demo data. Turn Demo mode off to keep a real change quiet.";
+var DAY = 864e5;
+function QuietForm({ change, api, now, onDone }) {
+	const [reason, setReason] = useState("");
+	const [until, setUntil] = useState(localNight(new Date(now.getTime() + 7 * DAY), "UTC"));
+	const [errors, setErrors] = useState([]);
+	const min = localNight(new Date(now.getTime() + DAY), "UTC");
+	const max = localNight(new Date(now.getTime() + 90 * DAY), "UTC");
+	return /* @__PURE__ */ jsxs("form", {
+		className: "sv-box",
+		"aria-label": `Keep ${change.package} quiet`,
+		onSubmit: async (event) => {
+			event.preventDefault();
+			setErrors([]);
+			try {
+				await api.keepQuiet(change.id, reason, `${until}T00:00:00Z`);
+				onDone();
+			} catch (err) {
+				setErrors(err instanceof ApiError ? err.errors.length ? err.errors : [err.message] : ["The Writer could not answer."]);
+			}
+		},
+		children: [
+			/* @__PURE__ */ jsxs("label", { children: ["Your reason (1 to 300 characters)", /* @__PURE__ */ jsx("textarea", {
+				value: reason,
+				maxLength: 300,
+				required: true,
+				onChange: (e) => setReason(e.target.value)
+			})] }),
+			/* @__PURE__ */ jsxs("label", { children: ["Keep it quiet until", /* @__PURE__ */ jsx("input", {
+				type: "date",
+				value: until,
+				min,
+				max,
+				required: true,
+				onChange: (e) => setUntil(e.target.value)
+			})] }),
+			/* @__PURE__ */ jsxs("div", {
+				className: "sv-step-nav",
+				children: [/* @__PURE__ */ jsx("button", {
+					type: "submit",
+					className: "sv-btn sv-btn-small",
+					children: "Keep it quiet"
+				}), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: "sv-btn sv-btn-small",
+					onClick: onDone,
+					children: "Cancel"
+				})]
+			}),
+			errors.map((e) => /* @__PURE__ */ jsx("p", {
+				className: "sv-level-error",
+				children: e
+			}, e))
+		]
+	});
+}
+function KeepQuiet({ api, doc, timeZone, onChanged }) {
+	const [open, setOpen] = useState(null);
+	const [problem, setProblem] = useState(null);
+	const material = new Set(doc.changes?.material ?? []);
+	const changes = (doc.changes?.changes ?? []).filter((c) => material.has(c.id));
+	const quiet = doc.quiet ?? [];
+	const now = new Date(doc.now);
+	return /* @__PURE__ */ jsxs("div", {
+		className: "sv-box",
+		style: { marginTop: 12 },
+		children: [
+			/* @__PURE__ */ jsx("h3", {
+				className: "sv-h3",
+				children: "Keep a change quiet"
+			}),
+			doc.demo ? /* @__PURE__ */ jsx("p", {
+				className: "sv-note",
+				children: DEMO_QUIET
+			}) : null,
+			changes.length ? /* @__PURE__ */ jsx("ul", {
+				className: "sv-list",
+				children: changes.map((c) => /* @__PURE__ */ jsxs("li", { children: [
+					/* @__PURE__ */ jsx("strong", { children: /* @__PURE__ */ jsx(OutsideText, {
+						value: c.package,
+						max: 200
+					}) }),
+					" ",
+					"in ",
+					/* @__PURE__ */ jsx(OutsideText, {
+						value: c.target,
+						max: 100
+					}),
+					", ",
+					kindText(c.kind),
+					".",
+					" ",
+					/* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: "sv-btn sv-btn-small",
+						disabled: doc.demo,
+						onClick: () => setOpen(c.id),
+						"aria-label": `Keep ${c.package} quiet`,
+						children: "Keep quiet"
+					}),
+					open === c.id && !doc.demo ? /* @__PURE__ */ jsx(QuietForm, {
+						change: c,
+						api,
+						now,
+						onDone: () => {
+							setOpen(null);
+							onChanged();
+						}
+					}) : null
+				] }, c.id))
+			}) : /* @__PURE__ */ jsx("p", {
+				className: "sv-note",
+				children: "No material change in the latest round."
+			}),
+			/* @__PURE__ */ jsx("h4", {
+				className: "sv-h3",
+				children: "Kept quiet by you"
+			}),
+			quiet.length ? /* @__PURE__ */ jsx("ul", {
+				className: "sv-list",
+				children: quiet.map((w) => /* @__PURE__ */ jsxs("li", { children: [
+					/* @__PURE__ */ jsx("strong", { children: /* @__PURE__ */ jsx(OutsideText, {
+						value: w.package,
+						max: 200
+					}) }),
+					" ",
+					"in ",
+					/* @__PURE__ */ jsx(OutsideText, {
+						value: w.target,
+						max: 100
+					}),
+					", ",
+					kindText(w.kind),
+					". Kept quiet by you until ",
+					formatDate(w.expiresAt, timeZone),
+					". Your reason: ",
+					/* @__PURE__ */ jsx(OutsideText, {
+						value: w.reason,
+						max: 300
+					}),
+					" ",
+					/* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: "sv-btn sv-btn-small",
+						disabled: doc.demo,
+						"aria-label": `Stop keeping ${w.package} quiet`,
+						onClick: async () => {
+							setProblem(null);
+							try {
+								await api.stopQuiet(w.id);
+								await onChanged();
+							} catch (err) {
+								setProblem(err instanceof ApiError ? err.message : "The Writer could not answer.");
+							}
+						},
+						children: "Stop keeping it quiet"
+					})
+				] }, w.id))
+			}) : /* @__PURE__ */ jsx("p", {
+				className: "sv-note",
+				children: "Nothing is kept quiet."
+			}),
 			problem ? /* @__PURE__ */ jsx("p", {
 				className: "sv-level-error",
 				children: problem
@@ -2362,6 +2538,12 @@ function VigilPage({ api, now = () => /* @__PURE__ */ new Date() }) {
 					firstNight,
 					olderShown: !!picked,
 					timeZone: tz
+				}),
+				/* @__PURE__ */ jsx(KeepQuiet, {
+					api,
+					doc,
+					timeZone: tz,
+					onChanged: load
 				}),
 				/* @__PURE__ */ jsx(GravesSection, {
 					targets: doc.targets ?? [],

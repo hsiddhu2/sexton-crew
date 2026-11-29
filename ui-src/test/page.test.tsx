@@ -43,6 +43,8 @@ describe("the page in Demo mode (Requirements 2, 10.2)", () => {
 
   it("says kept quiet by you until a date, and never shows the word waiver", async () => {
     await renderWith(demoState());
+    expect(screen.getByText("This is Demo data. Turn Demo mode off to keep a real change quiet.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Stop keeping @demo/search-mcp quiet" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getAllByText(/Kept quiet by you until 15 December 2026/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("No, kept quiet by you until 15 December 2026")).toBeTruthy();
     expect(document.body.textContent ?? "").not.toMatch(/waiver/i);
@@ -152,6 +154,40 @@ describe("the page in Demo mode (Requirements 2, 10.2)", () => {
 
 describe("the page out of Demo mode", () => {
   const live = (extra: Partial<StateDoc> = {}): StateDoc => ({ now: "2026-11-28T09:00:00Z", config: { ...CONFIG, demoMode: false }, demo: false, targets: [], changes: { changes: [] }, brief: null, nightlog: [], history: [], replays: [], next: "Add a repository to watch or turn on the Workspace target.", ...extra });
+
+  it("keeps a material change quiet with a reason and an end date, lists it and ends it", async () => {
+    const change = { id: "b".repeat(64), target: "repo-demo", package: "left-pad", kind: "state-changed", from: "Alive", to: "Dead", signals: [] };
+    let quiet: unknown[] = [];
+    const posted: string[] = [];
+    const state = () => live({ changes: { changes: [change], material: [change.id] }, quiet: quiet as StateDoc["quiet"] });
+    await renderWith(state(), {
+      "GET /apps/sexton-vigil/api/state": state,
+      "POST /apps/sexton-vigil/api/waiver": (init?: RequestInit) => {
+        posted.push(String(init?.body));
+        quiet = [{ id: "0123456789abcdef", package: "left-pad", target: "repo-demo", kind: "state-changed", reason: "Known.", expiresAt: "2026-12-05T00:00:00Z" }];
+        return quiet[0];
+      },
+      "DELETE /apps/sexton-vigil/api/waiver/0123456789abcdef": () => {
+        quiet = [];
+        return { removed: "0123456789abcdef" };
+      },
+    });
+    expect(screen.getByText("Nothing is kept quiet.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Keep left-pad quiet" }));
+    const form = screen.getByRole("form", { name: "Keep left-pad quiet" });
+    fireEvent.change(within(form).getByLabelText(/Your reason/), { target: { value: "Known." } });
+    fireEvent.change(within(form).getByLabelText(/Keep it quiet until/), { target: { value: "2026-12-05" } });
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Keep it quiet" }));
+    });
+    expect(JSON.parse(posted[0])).toEqual({ changeId: change.id, reason: "Known.", expiresAt: "2026-12-05T00:00:00Z" });
+    expect(await screen.findByText(/Kept quiet by you until 5 December 2026/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Stop keeping left-pad quiet" }));
+    });
+    expect(await screen.findByText("Nothing is kept quiet.")).toBeTruthy();
+    expect(document.body.textContent ?? "").not.toMatch(/waiver/i);
+  });
 
   it("shows no seeded value and names the next step with a button", async () => {
     await renderWith(live());

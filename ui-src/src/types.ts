@@ -155,8 +155,18 @@ export interface Config {
   readonly hour: number;
 }
 
+export interface QuietItem {
+  readonly id: string;
+  readonly package: string;
+  readonly target: string;
+  readonly kind: string;
+  readonly reason: string;
+  readonly expiresAt: string;
+}
+
 export interface StateDoc {
   readonly now: string;
+  readonly quiet?: readonly QuietItem[];
   readonly config: Config;
   readonly demo: boolean;
   readonly label?: string;

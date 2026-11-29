@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { createApi } from "../src/api";
 import { VigilPage } from "../src/components/vigil-page";
@@ -24,7 +24,7 @@ describe("accessibility (Requirement 10.6)", () => {
     const { transport } = fakeTransport({ "GET /apps/sexton-vigil/api/state": demoState() });
     render(<VigilPage api={createApi(transport)} now={() => new Date("2026-11-28T09:00:00Z")} />);
     await screen.findByRole("heading", { level: 2, name: /Morning brief/ });
-    fireEvent.click(screen.getByRole("button", { name: /@demo\/notes-mcp/ }));
+    fireEvent.click(within(document.getElementById("sv-graves")!.closest("section")!).getByRole("button", { name: /@demo\/notes-mcp/ }));
     // Contrast is checked from the palette below (jsdom has no layout). "region" is off because the Crew dashboard,
     // not the page, provides the landmarks around the page.
     const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
