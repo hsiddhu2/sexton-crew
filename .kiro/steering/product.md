@@ -3,7 +3,7 @@ inclusion: always
 ---
 # Sexton Vigil
 
-Each morning, tell me which npm dependency changed hands or behaviour overnight, and prove why it matters.
+Each morning, tell me which npm dependency changed hands or behaviour overnight, prove why it matters, and show the safe version to move to.
 
 Sexton Vigil is a Kiro Crew app. It runs Sexton (the npm packages `sexton` and `sexton-mcp`) on a schedule, keeps dated snapshots, compares each night with the one before, and wakes an agent only when the comparison finds a change that matters.
 

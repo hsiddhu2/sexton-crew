@@ -101,13 +101,13 @@ Every task names the requirements it implements and its tier. Property tests car
   - Tests: the Judge prompt test, the page test for the kept-quiet words, the template Brief test.
   - _Requirements: 8.9, 16.7_
 
-- [ ] 20. A fresh Judge session every Round (Tier 1)
+- [x] 20. A fresh Judge session every Round (Tier 1)
   - `wake.py` names the session after the Round, because the gateway reuses the session it already has for a name (design F26).
   - Tests: a fake that hands back a session by name, as the gateway does, gets one session per Round. Two Rounds with an alarm open two sessions.
   - Acceptance on a real gateway: two Rounds with an alarm open two sessions.
   - _Requirements: 8.1_
 
-- [ ] 21. Replays that run (Tier 1)
+- [x] 21. Replays that run (Tier 1)
   - `replay.py` and `replay_run.py`, the Writer's replay routes and intake, the job's replay wake, the stored Briefs in `seed/replay-briefs/`, the page's "Replay this night" and "Run it with the Judge".
   - Tests: P17, P18, both replays end to end, a forged Judge Brief refused, the page test, P6 with the replay script.
   - Acceptance on a real gateway: "Run it with the Judge" wakes the Judge once and its Brief is checked.
@@ -118,7 +118,7 @@ Every task names the requirements it implements and its tier. Property tests car
   - Tests: every failed check is named. In Demo mode and out of it, 50 runs each, the data folder and the state document are byte for byte the same after the attempt. The page shows refusals, never a Brief entry.
   - _Requirements: 8.10_
 
-- [ ] 23. The safe version (Tier 1)
+- [x] 23. The safe version (Tier 1)
   - `remedy_of` in `sexton_run.py`, `remedy` on the package and the Change, the Writer's check and stored `safeVersion`, the Judge's prompt and skill, the page.
   - Tests: a recorded remediation list from a real scan, the Change carrying it, the Brief checks accepting the evidence's version and refusing another, the page showing it.
   - Acceptance on a real gateway: one real Brief names a safe version.
@@ -146,6 +146,22 @@ Every task names the requirements it implements and its tier. Property tests car
 - Round 5 (15:54): the button on the page said in words that the rounds were requested. 19 seconds later the page showed the new Brief, a Quiet night, and moved focus to its heading.
 - Live runs found defects, all fixed with tests. A write from the page was refused by `Origin` (F24, test "with a proxy secret the Writer answers only signed requests"). The app token could not reach `/api/crons` (F25, the manifest check). The Writer wrote `data/runtime/request.json` a second time after the job had taken it (test "a job that takes the marker while the Writer answers leaves no marker behind"). A Brief that judged nothing kept its text (test "a Brief whose every entry is refused is not shown as the Judge's word"). The page paired an older Brief with newer changes while the Judge was reading (test "says when the Judge is still reading the latest round").
 - The rest of task 10 is covered by the page tests: the stale-age notice and missed nights (`logic.test.ts`), the Replay view opening at step 1 (`page.test.tsx`) and P13 (`properties.test.tsx`).
+
+### Clean install and live checks (29 Nov 2026, times in UTC)
+
+- Kiro Crew 0.13.1 refuses a `file://` git address ("unsupported git URL") and accepts only https and ssh. This machine runs no ssh server. So the git-address install of task 17 was not run. Instead a bare clone of this repository was made, checked out fresh, its `.git` folder removed, and that folder installed as a local folder. The earlier data folder was moved away first, so the install started with no data.
+- The app started disabled and untrusted. Enable in the dashboard asked to trust this one app. After the trust the trust list held only `sexton-vigil`. The Judge agent, the skill and the hourly rounds job registered. `GET /health` said signed requests and a proven gateway origin.
+- The page opened in Demo mode. Every request the page made went to the gateway on localhost. The Writer's only socket was its loopback listener.
+- Demo mode, 12:45: "Replay this night: keyv" ran the replay script through the Writer. The diff found three changes and the gate passed two. The stored Brief passed the Brief checks with two alarms. "Run it with the Judge" woke the Judge once, at 12:45:50, in the session `sexton-vigil-judge-replay-keyv-1795956329443-9be052`. Its Brief passed the same checks with two alarms on `newInstallScript`.
+- Real mode: one repository, `hsiddhu2/sexton-demo`, and the Workspace target with one throwaway folder in the system temporary folder whose MCP file named `lodash`.
+- Round 1, 12:47 to 12:50, from the run button: a First look Brief. It listed `uuid` 9.0.1 as Dead with "Safe version to move to: 11.1.1. Sexton: Bump uuid from 9.0.1 to 11.1.1", read from the scan's remediation.
+- Round 2, 12:50 to 12:53, from the run button, after the folder named `lodash@4.17.20`: 3 material changes. The Judge was woken at 12:53:06 in the session `sexton-vigil-judge-2026-11-29-2`. Its Brief was stored with 3 alarms and every proof matched.
+- Round 3 started at 13:00:00 with the trigger `scheduled`. Nobody pressed a button. The repository scan hit the 300-second limit, and the Round was called "Sexton unavailable" and failed. That was wrong and is fixed (design F27). No Quiet night Brief was written and no Judge was woken.
+- Round 4, 13:13 to 13:17, from the run button, after the folder named `lodash@4.17.21` again: 2 material changes. The Judge was woken at 13:17:41 in the session `sexton-vigil-judge-2026-11-29-4`, a session of its own. Its Brief was stored with 2 watches.
+- "Send a false Brief to the checks" on Round 4 was refused with a reason for each failed check. Nothing was stored.
+- A quiet spell was set on a real change from the page. Two defects were found and fixed with tests: the end date read a day early in a Pacific time zone (design F28), and "Stop keeping it quiet" was refused because the page sent no JSON content type.
+- Not checked: whether the hourly job fires after the machine wakes from sleep. The machine was not put to sleep.
+- The Judge was woken 3 times in these checks.
 
 ## Tier map
 

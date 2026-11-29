@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Sexton Vigil is a Kiro Crew app with one job: each morning, tell the owner which npm dependency changed hands or behaviour overnight, and prove why it matters. Preparing the fix as a pull request is Tier 2 (Requirement 15) and is not built yet.
+Sexton Vigil is a Kiro Crew app with one job: each morning, tell the owner which npm dependency changed hands or behaviour overnight, prove why it matters, and show the safe version Sexton proposes (Requirement 9.8). Preparing the fix as a pull request is Tier 2 (Requirement 15) and is not built yet.
 
 A scheduled job with no model call runs Sexton over the watched repositories and over the agent workspace's own supply chain (the npm packages behind MCP servers and installed Crew apps), stores a dated snapshot and compares it with the previous one. A judge agent is woken only when the comparison finds a change that matters. It returns alarm, watch or ignore for each such change and writes a morning brief. One page shows the result.
 
