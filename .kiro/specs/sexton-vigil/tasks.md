@@ -135,8 +135,8 @@ Every task names the requirements it implements and its tier. Property tests car
   - _Requirements: 8.11_
 
 - [x] 26. One clock on every replay screen (Tier 1)
-  - `formatTime` names the zone of every time. The replay view shows every time in UTC. The seeded Demo round names UTC.
-  - Tests: with the zone fixed to America/Los_Angeles, every time on both replay screens ends in UTC and keyv's reads 09:35, while the Night log of a real Round reads in GMT-8.
+  - `formatTime` names the zone of every time. The replay view shows every time in UTC. The seeded Demo round names UTC. The Round line in the Night log says how long the Round took instead of two clock times in UTC.
+  - Tests: with the zone fixed to America/Los_Angeles, every time on both replay screens ends in UTC and keyv's reads 09:35, while the Night log of a real Round reads in GMT-8. The Round line names no clock time.
   - _Requirements: 10.10_
 
 ## Proof on Kiro Crew 0.13.1

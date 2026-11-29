@@ -71,6 +71,17 @@ class FirstAndQuietRounds(Setup):
         self.assertIn("first look, nothing to compare", text)
         self.assertIn("Judge: not woken", text)
 
+    def test_the_round_line_names_no_clock_time_only_how_long_it_took(self):
+        # Seen on a real gateway on 29 Nov 2026: the line said "started 2026-11-29T17:24:50Z" beside a time in GMT-8.
+        set_config(self.data, repositories=[REPO])
+        self.run_at(NIGHT1)
+        text = [l["text"] for l in read_log(self.data) if l["text"].startswith("Round ")][-1]
+        self.assertRegex(text, r"Night 2026-11-27\. It took (\d+ minutes? )?\d+ seconds?\.")
+        self.assertNotRegex(text, r"\d{2}:\d{2}|T\d{2}|Z\b")
+        self.assertEqual(rounds.took("2026-11-29T17:24:50Z", "2026-11-29T17:32:19Z"), "7 minutes 29 seconds")
+        self.assertEqual(rounds.took("2026-11-29T17:24:50Z", "2026-11-29T17:24:51Z"), "1 second")
+        self.assertEqual(rounds.took(None, "x"), "an unknown time")
+
     def test_a_second_round_with_no_change_raises_nothing_and_wakes_no_agent(self):
         set_config(self.data, repositories=[REPO])
         self.run_at(NIGHT1)

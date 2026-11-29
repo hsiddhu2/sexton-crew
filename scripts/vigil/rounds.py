@@ -59,6 +59,19 @@ class Env:
         self.cache_root = cache_root or os.path.join(home, ".npm", "_npx")
 
 
+
+
+def took(started, ended):
+    """How long a Round ran, in words. The Night log line carries its own time, so the text names no clock time."""
+    try:
+        seconds = int((datetime.fromisoformat(ended.replace("Z", "+00:00")) - datetime.fromisoformat(started.replace("Z", "+00:00"))).total_seconds())
+    except (AttributeError, TypeError, ValueError):
+        return "an unknown time"
+    seconds = max(0, seconds)
+    minutes, rest = divmod(seconds, 60)
+    if minutes == 0:
+        return "%d second%s" % (rest, "" if rest == 1 else "s")
+    return "%d minute%s %d second%s" % (minutes, "" if minutes == 1 else "s", rest, "" if rest == 1 else "s")
 def iso(moment):
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -308,8 +321,8 @@ def run_round(env, config, decision, repos, cap_lines, history):
         line(
             env,
             "info",
-            "Round %s (%s) %s. Night %s, started %s, ended %s. Targets scanned: %d. Changes found: %d. Material changes: %d. Judge: %s."
-            % (round_id, decision.trigger, status, night, info["startedAt"], info["endedAt"], counts["targets"] - counts["unavailable"], counts["changes"], counts["material"], "woken" if wakes else "not woken"),
+            "Round %s (%s) %s. Night %s. It took %s. Targets scanned: %d. Changes found: %d. Material changes: %d. Judge: %s."
+            % (round_id, decision.trigger, status, night, took(info["startedAt"], info["endedAt"]), counts["targets"] - counts["unavailable"], counts["changes"], counts["material"], "woken" if wakes else "not woken"),
         )
     )
     files = dict(scan_files)
