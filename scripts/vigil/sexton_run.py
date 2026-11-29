@@ -87,11 +87,38 @@ def packages_from_scan(data, versions=None, locked_default="registry-today"):
     """
     report = data["report"]
     unlocked = set((report.get("scan") or {}).get("unlockedPackages") or [])
+    remedies = remedies_from_scan(data)
     out = []
     for raw in report["packages"]:
         if versions is not None:
             source = versions.get(raw["name"], "registry-today")
         else:
             source = locked_default if raw["name"] in unlocked else "lock"
-        out.append(snap.package_from_sexton(raw, source))
+        package = snap.package_from_sexton(raw, source)
+        if raw["name"] in remedies:
+            package["remedy"] = remedies[raw["name"]]
+        out.append(package)
     return sorted(out, key=lambda p: p["name"])
+
+
+def remedy_of(item):
+    """The part of one Sexton remediation that the Brief may name: the kind, the safe version and Sexton's own summary."""
+    if not isinstance(item, dict) or not isinstance(item.get("packageName"), str):
+        return None
+    out = {"kind": str(item.get("kind", ""))[:40], "status": str(item.get("status", ""))[:40], "summary": str(item.get("summary", ""))[:300], "safeVersion": None}
+    if item.get("status") == "proposed" and isinstance(item.get("chosenVersion"), str):
+        out["safeVersion"] = item["chosenVersion"][:80]
+    for edit in ((item.get("intent") or {}).get("files") or []):
+        if isinstance(edit, dict) and edit.get("op") == "add-dependency" and isinstance(edit.get("name"), str):
+            out["replacement"] = {"name": edit["name"][:200], "range": str(edit.get("range", ""))[:80]}
+    return out
+
+
+def remedies_from_scan(data):
+    """Sexton's proposed remediations, by package name. Nothing is changed in any repository."""
+    out = {}
+    for item in data.get("remediations") or []:
+        remedy = remedy_of(item)
+        if remedy is not None:
+            out[item["packageName"]] = remedy
+    return out

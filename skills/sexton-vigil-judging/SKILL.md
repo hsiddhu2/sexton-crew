@@ -15,6 +15,7 @@ A message with the Night, the Round id, an evidence folder and a drop box folder
 
 - `package`, `target`, `kind`, `from` and `to` say what changed.
 - `signals` lists the signals behind it. Each has a `name`, a `source` URL, a `fetchedAt` time and `available`. Your proof must be copied exactly from one whose `available` is true. When none is, write no entry for that change.
+- `remedy`, when present, is Sexton's proposed fix. Its `safeVersion` is the version to move to. Copy it exactly as `safeVersion` in your entry and name it in the reason. Write no `safeVersion` when it is null or missing.
 - `state` is the package's state in Sexton's words: Possessed, Dead, Haunted, Restless or Alive.
 
 ## Verdicts

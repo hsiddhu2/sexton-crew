@@ -65,6 +65,7 @@ def _make(target, package, kind, frm, to, *, severity=None, names=None):
         "severity": severity,
         "triage": {"severity": top, "reach": snap.reach_of(source)},
         "signals": _signals_for(source, kind, names),
+        "remedy": source.get("remedy"),
     }
 
 

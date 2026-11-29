@@ -65,6 +65,7 @@ export interface Change {
   readonly state?: State;
   readonly severity?: string | null;
   readonly signals: readonly ChangeSignal[];
+  readonly remedy?: { readonly safeVersion: string | null; readonly summary: string; readonly kind: string } | null;
 }
 
 export interface KeptQuiet {
@@ -90,6 +91,8 @@ export interface BriefEntry {
   readonly signal: string | null;
   readonly sourceUrl: string | null;
   readonly fetchedAt: string | null;
+  readonly safeVersion?: string;
+  readonly remedySummary?: string | null;
 }
 
 export interface FirstLookPackage {

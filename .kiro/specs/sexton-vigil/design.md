@@ -139,6 +139,10 @@ Brief schema (`brief-<night>.json`):
 ```
 `changeId` must be one the gate sent. `sourceUrl` and `fetchedAt` must equal the values in the evidence file. The Writer checks this, so the Judge cannot invent proof.
 
+### The safe version (Requirement 9.8)
+
+Sexton's scan holds `remediations`, one per package it could act on. Seen in a real scan of Sexton 0.2.0 on 28 Nov 2026: `{packageName, kind (bump, migrate or remove), status (proposed or no-safe-version), title, summary, prBody, chosenVersion and majorUpgrade (bump only), intent {branch, title, body, files, baseRef, reviewComments}}`. `sexton_run.remedy_of` keeps `kind`, `status`, `summary`, `safeVersion` (the `chosenVersion` of a proposed bump, else null) and, for a migration, the added package and range. It is stored on the package as `remedy` and copied onto each Change. The Writer puts `safeVersion` and Sexton's summary on the stored entry from the evidence, never from the Judge. A Judge entry may carry `safeVersion`. It must equal the evidence's, or the entry is refused. The page shows it in the Brief entry and in the changes table.
+
 ### Template Briefs (`brief_template.py`)
 
 The job writes the Brief itself, with no model, when the gate passed nothing. Every stored Brief carries `kind`: `first-look`, `quiet` or `judged`.

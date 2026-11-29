@@ -595,6 +595,23 @@ function BriefEntryCard({ entry, timeZone }) {
 					max: 400
 				})
 			}),
+			entry.safeVersion ? /* @__PURE__ */ jsxs("p", {
+				className: "sv-proof",
+				children: [
+					"Safe version to move to: ",
+					/* @__PURE__ */ jsx("strong", {
+						className: "sv-mono",
+						children: /* @__PURE__ */ jsx(OutsideText, {
+							value: entry.safeVersion,
+							max: 80
+						})
+					}),
+					entry.remedySummary ? /* @__PURE__ */ jsxs(Fragment, { children: [". Sexton: ", /* @__PURE__ */ jsx(OutsideText, {
+						value: entry.remedySummary,
+						max: 300
+					})] }) : null
+				]
+			}) : null,
 			entry.verdict === "not-judged" ? null : /* @__PURE__ */ jsxs("p", {
 				className: "sv-proof",
 				children: [
@@ -927,6 +944,10 @@ function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone =
 						}),
 						/* @__PURE__ */ jsx("th", {
 							scope: "col",
+							children: "Safe version"
+						}),
+						/* @__PURE__ */ jsx("th", {
+							scope: "col",
 							children: "Sent to the Judge"
 						})
 					] }) }), /* @__PURE__ */ jsx("tbody", { children: doc.changes.map((c) => /* @__PURE__ */ jsxs("tr", { children: [
@@ -954,6 +975,13 @@ function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone =
 							})
 						}),
 						/* @__PURE__ */ jsx("td", { children: c.state ? /* @__PURE__ */ jsx(StateChip, { state: c.state }) : null }),
+						/* @__PURE__ */ jsx("td", {
+							className: "sv-mono",
+							children: c.remedy?.safeVersion ? /* @__PURE__ */ jsx(OutsideText, {
+								value: c.remedy.safeVersion,
+								max: 80
+							}) : "none proposed"
+						}),
 						/* @__PURE__ */ jsx("td", { children: material.has(c.id) ? "Yes, material" : quiet.has(c.id) ? `No, kept quiet by you until ${formatDate(quiet.get(c.id), timeZone)}` : "No, not material" })
 					] }, c.id)) })]
 				})

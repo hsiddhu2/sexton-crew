@@ -1,0 +1,98 @@
+{
+  "note": "Recorded from a real sexton scan on 28 Nov 2026. The long PR bodies are cut.",
+  "remediations": [
+    {
+      "packageName": "left-pad",
+      "kind": "bump",
+      "status": "no-safe-version",
+      "title": "Sexton: no change proposed for left-pad",
+      "summary": "No change proposed for left-pad: no safe version found among 0 evaluated candidate versions"
+    },
+    {
+      "packageName": "request",
+      "kind": "bump",
+      "status": "no-safe-version",
+      "title": "Sexton: no change proposed for request",
+      "summary": "No change proposed for request: no safe version found among 0 evaluated candidate versions"
+    },
+    {
+      "packageName": "uuid",
+      "kind": "bump",
+      "status": "proposed",
+      "title": "Sexton: bump uuid to 11.1.1",
+      "summary": "Bump uuid from 9.0.1 to 11.1.1",
+      "chosenVersion": "11.1.1",
+      "majorUpgrade": true,
+      "intent": {
+        "branch": "sexton/bump-uuid",
+        "title": "Sexton: bump uuid to 11.1.1",
+        "files": [
+          {
+            "path": "package.json",
+            "op": "set-range",
+            "section": "dependencies",
+            "name": "uuid",
+            "range": "^11.1.1"
+          }
+        ],
+        "baseRef": "@default",
+        "reviewComments": []
+      }
+    },
+    {
+      "packageName": "node-sass",
+      "kind": "migrate",
+      "status": "proposed",
+      "title": "Sexton: migrate node-sass to sass",
+      "summary": "Migrate node-sass to sass",
+      "intent": {
+        "branch": "sexton/migrate-node-sass",
+        "title": "Sexton: migrate node-sass to sass",
+        "files": [
+          {
+            "path": "package.json",
+            "op": "remove-dependency",
+            "section": "devDependencies",
+            "name": "node-sass"
+          },
+          {
+            "path": "package.json",
+            "op": "add-dependency",
+            "section": "devDependencies",
+            "name": "sass",
+            "range": "^1.108.2"
+          }
+        ],
+        "baseRef": "@default",
+        "reviewComments": [
+          {
+            "path": "package.json",
+            "line": null,
+            "body": "Sexton: the script `build:css` runs node-sass, which this branch removes. Change it to the `sass` command line."
+          }
+        ]
+      }
+    },
+    {
+      "packageName": "lodash",
+      "kind": "remove",
+      "status": "proposed",
+      "title": "Sexton: remove unused lodash",
+      "summary": "Remove unused lodash from dependencies",
+      "intent": {
+        "branch": "sexton/remove-lodash",
+        "title": "Sexton: remove unused lodash",
+        "files": [
+          {
+            "path": "package.json",
+            "op": "remove-dependency",
+            "section": "dependencies",
+            "name": "lodash"
+          }
+        ],
+        "baseRef": "@default",
+        "reviewComments": []
+      }
+    }
+  ]
+}

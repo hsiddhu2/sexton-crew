@@ -41,6 +41,18 @@ describe("the page in Demo mode (Requirements 2, 10.2)", () => {
     expect(within(brief).getAllByText(/^Proof:/).length).toBeGreaterThanOrEqual(2);
   });
 
+  it("shows the safe version Sexton proposes beside the change", async () => {
+    const state = demoState();
+    const brief = { ...state.brief!, entries: state.brief!.entries.map((e, i) => (i === 0 ? { ...e, safeVersion: "2.4.1", remedySummary: "Bump it to 2.4.1" } : e)) };
+    const changes = { ...state.changes!, changes: state.changes!.changes.map((c) => (c.id === brief.entries[0].changeId ? { ...c, remedy: { kind: "bump", summary: "Bump it to 2.4.1", safeVersion: "2.4.1" } } : c)) };
+    await renderWith({ ...state, brief, changes });
+    expect(screen.getByText(/Safe version to move to:/)).toBeTruthy();
+    const table = document.getElementById("sv-changes")!.closest("section")!;
+    expect(within(table).getAllByText("2.4.1").length).toBeGreaterThanOrEqual(1);
+    expect(within(table).getAllByText("none proposed").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Sexton: Bump it to 2.4.1/)).toBeTruthy();
+  });
+
   it("says kept quiet by you until a date, and never shows the word waiver", async () => {
     await renderWith(demoState());
     expect(screen.getByText("This is Demo data. Turn Demo mode off to keep a real change quiet.")).toBeTruthy();

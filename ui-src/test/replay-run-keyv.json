@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "slug": "keyv",
-  "runId": "1795935600000-47a6c2",
+  "runId": "1795935600000-27283f",
   "label": "Recorded registry history",
   "title": "Replay: keyv npm compromise, 4 August 2026",
   "ranAt": "2026-11-29T07:00:00.000Z",
@@ -174,6 +174,7 @@
       "kind": "new-install-script",
       "package": "keyv",
       "possessing": true,
+      "remedy": null,
       "severity": null,
       "signals": [
         {
@@ -211,6 +212,7 @@
       "kind": "state-changed",
       "package": "keyv",
       "possessing": false,
+      "remedy": null,
       "severity": null,
       "signals": [
         {
@@ -272,6 +274,7 @@
       "kind": "version-changed",
       "package": "keyv",
       "possessing": false,
+      "remedy": null,
       "severity": null,
       "signals": [
         {

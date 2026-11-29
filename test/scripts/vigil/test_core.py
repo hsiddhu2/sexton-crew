@@ -380,3 +380,34 @@ class BriefTemplateTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SafeVersionTest(unittest.TestCase):
+    """Requirement 9.8: the safe version Sexton proposes is carried from the scan into the evidence."""
+
+    def setUp(self):
+        from test import ROOT
+        import json, os
+
+        with open(os.path.join(ROOT, "test", "fixtures", "remediations.json"), encoding="utf-8") as handle:
+            self.remediations = json.load(handle)["remediations"]
+
+    def test_a_recorded_scan_gives_each_package_its_remedy(self):
+        from vigil import sexton_run
+
+        remedies = sexton_run.remedies_from_scan({"remediations": self.remediations})
+        self.assertEqual(remedies["uuid"]["safeVersion"], "11.1.1")
+        self.assertEqual(remedies["uuid"]["summary"], "Bump uuid from 9.0.1 to 11.1.1")
+        self.assertIsNone(remedies["left-pad"]["safeVersion"], "no safe version found is not a version")
+        self.assertIsNone(remedies["lodash"]["safeVersion"], "a removal names no version")
+        self.assertEqual(remedies["node-sass"]["replacement"], {"name": "sass", "range": "^1.108.2"})
+
+    def test_the_change_carries_the_remedy_of_the_package_after(self):
+        from vigil import sexton_run
+
+        remedy = sexton_run.remedies_from_scan({"remediations": self.remediations})["uuid"]
+        old = snapshot_with([quiet_package("uuid", "9.0.1")])
+        after = quiet_package("uuid", "9.0.1", state="Dead")
+        after["remedy"] = remedy
+        change = [c for c in diff.diff(old, snapshot_with([after], round_id="2026-11-28-2")) if c["kind"] == "state-changed"][0]
+        self.assertEqual(change["remedy"]["safeVersion"], "11.1.1")

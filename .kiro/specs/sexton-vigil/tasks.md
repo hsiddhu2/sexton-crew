@@ -118,6 +118,12 @@ Every task names the requirements it implements and its tier. Property tests car
   - Tests: every failed check is named. In Demo mode and out of it, 50 runs each, the data folder and the state document are byte for byte the same after the attempt. The page shows refusals, never a Brief entry.
   - _Requirements: 8.10_
 
+- [ ] 23. The safe version (Tier 1)
+  - `remedy_of` in `sexton_run.py`, `remedy` on the package and the Change, the Writer's check and stored `safeVersion`, the Judge's prompt and skill, the page.
+  - Tests: a recorded remediation list from a real scan, the Change carrying it, the Brief checks accepting the evidence's version and refusing another, the page showing it.
+  - Acceptance on a real gateway: one real Brief names a safe version.
+  - _Requirements: 9.8_
+
 ## Proof on Kiro Crew 0.13.1
 
 ### First runs (28 Nov 2026)

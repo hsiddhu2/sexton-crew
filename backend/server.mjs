@@ -449,7 +449,10 @@ export function buildBrief({ judgeInput, candidate, now, writtenBy, reason }) {
     }
   }
   const entries = changes.map((change) => {
-    const base = { changeId: change.id, target: change.target, package: change.package, kind: change.kind, from: change.from ?? null, to: change.to ?? null };
+    const remedy = change.remedy && typeof change.remedy === "object" ? change.remedy : null;
+    // The safe version always comes from the evidence, never from the Judge's text.
+    const safe = remedy && typeof remedy.safeVersion === "string" ? { safeVersion: remedy.safeVersion, remedySummary: typeof remedy.summary === "string" ? remedy.summary.slice(0, 300) : null } : {};
+    const base = { changeId: change.id, target: change.target, package: change.package, kind: change.kind, from: change.from ?? null, to: change.to ?? null, ...safe };
     const good = accepted.get(change.id);
     if (good) {
       return { ...base, verdict: good.verdict, reason: good.reason, signal: good.signal, sourceUrl: good.sourceUrl, fetchedAt: good.fetchedAt };
@@ -500,6 +503,10 @@ export function entryProblems(raw, byId, accepted) {
     const signals = Array.isArray(change.signals) ? change.signals : [];
     const proven = signals.some((s) => s && s.available === true && s.name === raw.signal && s.source === raw.sourceUrl && s.fetchedAt === raw.fetchedAt);
     if (!proven) out.push("An entry proof did not match a readable signal of the evidence.");
+  }
+  if (raw.safeVersion !== undefined && raw.safeVersion !== null) {
+    const known = change && change.remedy && typeof change.remedy.safeVersion === "string" ? change.remedy.safeVersion : null;
+    if (raw.safeVersion !== known) out.push("An entry named a safe version that is not in the evidence.");
   }
   return out;
 }

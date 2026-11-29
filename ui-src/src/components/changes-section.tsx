@@ -34,6 +34,7 @@ export function ChangesSection({ doc, targets, demo, firstNight, olderShown, tim
                 <th scope="col">From</th>
                 <th scope="col">To</th>
                 <th scope="col">State</th>
+                <th scope="col">Safe version</th>
                 <th scope="col">Sent to the Judge</th>
               </tr>
             </thead>
@@ -54,6 +55,7 @@ export function ChangesSection({ doc, targets, demo, firstNight, olderShown, tim
                     <OutsideText value={c.to ?? "none"} max={80} />
                   </td>
                   <td>{c.state ? <StateChip state={c.state} /> : null}</td>
+                  <td className="sv-mono">{c.remedy?.safeVersion ? <OutsideText value={c.remedy.safeVersion} max={80} /> : "none proposed"}</td>
                   <td>{material.has(c.id) ? "Yes, material" : quiet.has(c.id) ? `No, kept quiet by you until ${formatDate(quiet.get(c.id), timeZone)}` : "No, not material"}</td>
                 </tr>
               ))}

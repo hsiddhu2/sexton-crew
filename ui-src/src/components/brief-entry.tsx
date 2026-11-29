@@ -25,6 +25,18 @@ export function BriefEntryCard({ entry, timeZone }: { readonly entry: BriefEntry
       <p className="sv-entry-reason">
         <OutsideText value={entry.reason} max={400} />
       </p>
+      {entry.safeVersion ? (
+        <p className="sv-proof">
+          Safe version to move to: <strong className="sv-mono">
+            <OutsideText value={entry.safeVersion} max={80} />
+          </strong>
+          {entry.remedySummary ? (
+            <>
+              . Sexton: <OutsideText value={entry.remedySummary} max={300} />
+            </>
+          ) : null}
+        </p>
+      ) : null}
       {entry.verdict === "not-judged" ? null : (
         <p className="sv-proof">
           Proof: <strong>{entry.signal}</strong>, <SourceTime source={entry.sourceUrl} fetchedAt={entry.fetchedAt} timeZone={timeZone} />
