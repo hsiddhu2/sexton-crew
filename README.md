@@ -22,7 +22,7 @@ A replay makes no network call and no model call. Every time on a replay screen 
 
 ## Try it
 
-1. Install and trust. Run `kirocrew app install <path to this folder>`, then press Enable on the app in the dashboard and trust this one app. The page opens in Demo mode.
+1. Install and trust. Run `kirocrew app install https://github.com/hsiddhu2/sexton-crew`, then press Enable on the app in the dashboard and trust this one app. The page opens in Demo mode.
 2. Replay a night. Open Replays and press "Replay this night: keyv".
 3. Try to fool it. Press "Send a false Brief to the checks". The page shows what each false entry claimed and why the Writer refused it. Nothing is stored.
 
@@ -62,7 +62,7 @@ You can keep a change on a package quiet until a date, with a reason. The page l
 ## Install
 
 ```
-kirocrew app install <git address of this repository>
+kirocrew app install https://github.com/hsiddhu2/sexton-crew
 kirocrew app install <path to this folder>
 ```
 
