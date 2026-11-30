@@ -83,7 +83,7 @@ test("with no round yet there is nothing to fool", async () => {
 test("with no change on a package in the newest round, the false Brief uses the newest round that has one and says so", async () => {
   const data = tmpData();
   await realRound(data);
-  fs.mkdirSync(path.join(data, "evidence", "2026-11-28-2"), { recursive: true });
+  // The newest Round scanned nothing, so it has a Snapshot and no evidence folder. Seen on a real gateway on 30 Nov 2026.
   fs.writeFileSync(path.join(data, "snapshots", "snapshot-2026-11-28-2.json"), JSON.stringify({ night: "2026-11-28" }));
   const out = JSON.parse((await handle(ctxFor(data), { method: "POST", url: "/api/fool", headers: local, body: "{}" })).body);
   assert.deepEqual([out.roundId, out.latestRoundId, out.usedOlder, out.noPackageChange], ["2026-11-28-1", "2026-11-28-2", true, false]);

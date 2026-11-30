@@ -584,7 +584,9 @@ async function currentJudgeInput(ctx) {
     return { demo: true, night: seed.brief.night, roundId: seed.brief.roundId || seed.changes.roundId || "demo", changes: (seed.changes.changes || []).filter((c) => material.has(c.id)) };
   }
   const ids = (await listDir(ctx.fsp, ctx.lay.evidence)).filter((n) => BATCH_ID.test(n) && !n.startsWith("log-")).sort(compareIds);
-  const latest = ids[ids.length - 1];
+  // The newest Round is the newest Snapshot. A Round that scanned nothing has no evidence folder.
+  const shots = (await listDir(ctx.fsp, ctx.lay.snapshots)).map((n) => /^snapshot-(.+)\.json$/.exec(n)?.[1]).filter((n) => n && BATCH_ID.test(n));
+  const latest = [...ids, ...shots].sort(compareIds).pop();
   if (!latest) return null;
   // The false Brief needs a real change on a package to lie about. When the newest Round sent none, the newest
   // Round that did is used, and the page says so (Requirement 8.12).
