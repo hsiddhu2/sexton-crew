@@ -213,6 +213,16 @@ Every task names the requirements it implements and its tier. Property tests car
 - Round 8 started on the hour at 18:00 with the trigger `scheduled`. Tonight had no complete scheduled Round, because Rounds 3 and 6 had failed, so the hourly job found the night still due. Both scans hit the 300-second limit. The gate sent the two unreadable targets and the Judge was woken at 18:10:20. Its entries cited no readable signal, so the Writer refused them and showed both changes as not judged. The gateway was stopped right after.
 - The Judge was woken 4 times in these checks: Round 5, the axios replay, Round 7 and Round 8. Round 8 was not asked for.
 
+### Third live checks (29 and 30 Nov 2026, times in UTC)
+
+- The Round's own command was run by hand three times against `hsiddhu2/sexton-demo`, outside the gateway, with each request logged. It took 31.2, 36.9 and 39.9 seconds, with exit code 0 each time. Each run made 3 requests to `raw.githubusercontent.com` and none to the GitHub API. In two runs six registry and advisory connections failed together after 10.4 seconds. Starting the cached command took 1.75 seconds. Design F30 records what this proves and what it does not.
+- The three results differed. Against the last complete snapshot, one would have changed `node-sass` from Dead to Alive, one `request` from Restless to Dead, and one nothing that matters. The second is material and would wake the Judge. So no Round on the real repository was run in these checks, because the Judge was not to be woken.
+- The app was updated to the newest commit while the gateway ran with its jobs off, so the earlier build could not start a Round. With the new rule, night 2026-11-29 counted 3 scheduled attempts and was closed.
+- For the failure check the settings held only an address with no repository behind it, the Workspace target was off, and the time zone was one where the next night had begun. The rounds job was started from the dashboard's Schedule page, with no run request. It ran attempt 1 of night 2026-11-30 as `scheduled`. The repository could not be read, with the reason "package.json was not found. The repository may not exist or may be private." The Night log said "Attempt 1 of 3." and that it would be tried again on a later hour. No judge input was written and no Judge was woken. A second start in the same hour ran no Round.
+- The graves panel named the repository by owner/name with the reason and the advice. "Send a false Brief to the checks" said that the newest round sent no change on a package and used the newest round that did. It first named the wrong round as the newest. That was fixed with a test.
+- The settings were then set back and checked on disk. The gateway was stopped.
+- The Judge was woken 0 times in these checks.
+
 ## Tier map
 
 | Tier | Requirements |
