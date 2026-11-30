@@ -1,0 +1,670 @@
+{
+ "note": "Three scans of hsiddhu2/sexton-demo by Sexton 0.1.0 on 29 Nov 2026, minutes apart. Only node-sass and request are kept, with the fields the diff reads.",
+ "scans": [
+  {
+   "generatedAt": "2026-11-29T22:21:03.855Z",
+   "packages": [
+    {
+     "name": "request",
+     "installedVersion": "2.88.2",
+     "state": "Restless",
+     "stateReason": "advisory of severity Moderate or Low",
+     "signals": {
+      "lastPublish": {
+       "available": false,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": null,
+       "reason": "fetch failed"
+      },
+      "deprecated": {
+       "available": false,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": null,
+       "reason": "fetch failed"
+      },
+      "hasInstallScript": {
+       "available": false,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": null,
+       "reason": "fetch failed"
+      },
+      "advisories": {
+       "available": true,
+       "source": "https://api.osv.dev/v1/querybatch",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": [
+        {
+         "id": "GHSA-p8p7-x288-28g6",
+         "severity": "Moderate",
+         "summary": "Server-Side Request Forgery in Request"
+        }
+       ]
+      },
+      "maintainers": {
+       "available": false,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": null,
+       "reason": "fetch failed"
+      },
+      "provenance": {
+       "available": true,
+       "source": "https://registry.npmjs.org/-/npm/v1/attestations/request@2.88.2",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": {
+        "present": false,
+        "predicateType": null
+       }
+      },
+      "transitiveReach": {
+       "available": true,
+       "source": "https://api.deps.dev/v3/systems/npm/packages/request/versions/2.88.2:dependencies",
+       "fetchedAt": "2026-11-29T22:20:37.942Z",
+       "value": {
+        "reach": 1,
+        "graphsMissing": 0
+       }
+      },
+      "maintainerChange": {
+       "available": true,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:20:37.940Z",
+       "value": {
+        "status": "history-insufficient",
+        "events": []
+       }
+      },
+      "provenanceRegression": {
+       "available": true,
+       "source": "https://registry.npmjs.org/-/npm/v1/attestations/request@2.88.2",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": {
+        "status": "history-insufficient",
+        "reason": "history is empty"
+       }
+      },
+      "newInstallScript": {
+       "available": false,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:20:37.940Z",
+       "value": null,
+       "reason": "full packument and abbreviated packument unavailable"
+      },
+      "publisherChange": {
+       "available": false,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": null,
+       "reason": "fetch failed"
+      },
+      "newDependency": {
+       "available": false,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": null,
+       "reason": "fetch failed"
+      }
+     }
+    },
+    {
+     "name": "node-sass",
+     "installedVersion": "7.0.3",
+     "state": "Alive",
+     "stateReason": "no rule matched",
+     "signals": {
+      "lastPublish": {
+       "available": false,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": null,
+       "reason": "fetch failed"
+      },
+      "deprecated": {
+       "available": false,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": null,
+       "reason": "fetch failed"
+      },
+      "hasInstallScript": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": true
+      },
+      "advisories": {
+       "available": true,
+       "source": "https://api.osv.dev/v1/querybatch",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": []
+      },
+      "maintainers": {
+       "available": false,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": null,
+       "reason": "fetch failed"
+      },
+      "provenance": {
+       "available": true,
+       "source": "https://registry.npmjs.org/-/npm/v1/attestations/node-sass@7.0.3",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": {
+        "present": false,
+        "predicateType": null
+       }
+      },
+      "transitiveReach": {
+       "available": true,
+       "source": "https://api.deps.dev/v3/systems/npm/packages/node-sass/versions/7.0.3:dependencies",
+       "fetchedAt": "2026-11-29T22:20:37.942Z",
+       "value": {
+        "reach": 0,
+        "graphsMissing": 0
+       }
+      },
+      "maintainerChange": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:20:37.940Z",
+       "value": {
+        "status": "history-insufficient",
+        "events": []
+       }
+      },
+      "provenanceRegression": {
+       "available": true,
+       "source": "https://registry.npmjs.org/-/npm/v1/attestations/node-sass@7.0.3",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": {
+        "status": "history-insufficient",
+        "reason": "history is empty"
+       }
+      },
+      "newInstallScript": {
+       "available": false,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:20:37.940Z",
+       "value": null,
+       "reason": "full packument unavailable"
+      },
+      "publisherChange": {
+       "available": false,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": null,
+       "reason": "fetch failed"
+      },
+      "newDependency": {
+       "available": false,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:20:39.004Z",
+       "value": null,
+       "reason": "fetch failed"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "generatedAt": "2026-11-29T22:21:41.055Z",
+   "packages": [
+    {
+     "name": "request",
+     "installedVersion": "2.88.2",
+     "state": "Dead",
+     "stateReason": "installed version is deprecated",
+     "signals": {
+      "lastPublish": {
+       "available": true,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": "2020-02-11T16:35:36.122Z"
+      },
+      "deprecated": {
+       "available": true,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": true
+      },
+      "hasInstallScript": {
+       "available": true,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": false
+      },
+      "advisories": {
+       "available": true,
+       "source": "https://api.osv.dev/v1/querybatch",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": [
+        {
+         "id": "GHSA-p8p7-x288-28g6",
+         "severity": "Moderate",
+         "summary": "Server-Side Request Forgery in Request"
+        }
+       ]
+      },
+      "maintainers": {
+       "available": true,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": [
+        "fredkschott",
+        "mikeal",
+        "nylen",
+        "simov"
+       ]
+      },
+      "provenance": {
+       "available": true,
+       "source": "https://registry.npmjs.org/-/npm/v1/attestations/request@2.88.2",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": {
+        "present": false,
+        "predicateType": null
+       }
+      },
+      "transitiveReach": {
+       "available": true,
+       "source": "https://api.deps.dev/v3/systems/npm/packages/request/versions/2.88.2:dependencies",
+       "fetchedAt": "2026-11-29T22:21:08.062Z",
+       "value": {
+        "reach": 1,
+        "graphsMissing": 0
+       }
+      },
+      "maintainerChange": {
+       "available": true,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": {
+        "status": "history-insufficient",
+        "events": []
+       }
+      },
+      "provenanceRegression": {
+       "available": true,
+       "source": "https://registry.npmjs.org/-/npm/v1/attestations/request@2.88.2",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": {
+        "status": "history-insufficient",
+        "reason": "history is empty"
+       }
+      },
+      "newInstallScript": {
+       "available": true,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": []
+      },
+      "publisherChange": {
+       "available": true,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": {
+        "status": "same",
+        "installed": {
+         "version": "2.88.2",
+         "publisher": "mikeal",
+         "method": "token",
+         "publishTime": "2020-02-11T16:35:36.122Z"
+        },
+        "earlier": {
+         "version": "2.88.0",
+         "publisher": "mikeal",
+         "method": "token",
+         "publishTime": "2018-08-10T16:26:50.936Z"
+        }
+       }
+      },
+      "newDependency": {
+       "available": true,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": {
+        "status": "compared",
+        "installedVersion": "2.88.2",
+        "earlierVersion": "2.88.0",
+        "installedPublishTime": "2020-02-11T16:35:36.122Z",
+        "addedCount": 0,
+        "capped": false,
+        "added": []
+       }
+      }
+     }
+    },
+    {
+     "name": "node-sass",
+     "installedVersion": "7.0.3",
+     "state": "Dead",
+     "stateReason": "installed version is deprecated",
+     "signals": {
+      "lastPublish": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": "2023-05-20T06:03:42.097Z"
+      },
+      "deprecated": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": true
+      },
+      "hasInstallScript": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": true
+      },
+      "advisories": {
+       "available": true,
+       "source": "https://api.osv.dev/v1/querybatch",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": []
+      },
+      "maintainers": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": [
+        "nex3",
+        "xzyfer"
+       ]
+      },
+      "provenance": {
+       "available": true,
+       "source": "https://registry.npmjs.org/-/npm/v1/attestations/node-sass@7.0.3",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": {
+        "present": false,
+        "predicateType": null
+       }
+      },
+      "transitiveReach": {
+       "available": true,
+       "source": "https://api.deps.dev/v3/systems/npm/packages/node-sass/versions/7.0.3:dependencies",
+       "fetchedAt": "2026-11-29T22:21:08.062Z",
+       "value": {
+        "reach": 0,
+        "graphsMissing": 0
+       }
+      },
+      "maintainerChange": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": {
+        "status": "history-insufficient",
+        "events": []
+       }
+      },
+      "provenanceRegression": {
+       "available": true,
+       "source": "https://registry.npmjs.org/-/npm/v1/attestations/node-sass@7.0.3",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": {
+        "status": "history-insufficient",
+        "reason": "history is empty"
+       }
+      },
+      "newInstallScript": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": []
+      },
+      "publisherChange": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": {
+        "status": "same",
+        "installed": {
+         "version": "7.0.3",
+         "publisher": "xzyfer",
+         "method": "token",
+         "publishTime": "2022-09-08T08:37:32.202Z"
+        },
+        "earlier": {
+         "version": "7.0.2",
+         "publisher": "xzyfer",
+         "method": "token",
+         "publishTime": "2022-09-08T02:33:46.540Z"
+        }
+       }
+      },
+      "newDependency": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:09.316Z",
+       "value": null
+      }
+     }
+    }
+   ]
+  },
+  {
+   "generatedAt": "2026-11-29T22:22:20.904Z",
+   "packages": [
+    {
+     "name": "request",
+     "installedVersion": "2.88.2",
+     "state": "Restless",
+     "stateReason": "advisory of severity Moderate or Low",
+     "signals": {
+      "lastPublish": {
+       "available": false,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": null,
+       "reason": "fetch failed"
+      },
+      "deprecated": {
+       "available": false,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": null,
+       "reason": "fetch failed"
+      },
+      "hasInstallScript": {
+       "available": true,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": false
+      },
+      "advisories": {
+       "available": true,
+       "source": "https://api.osv.dev/v1/querybatch",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": [
+        {
+         "id": "GHSA-p8p7-x288-28g6",
+         "severity": "Moderate",
+         "summary": "Server-Side Request Forgery in Request"
+        }
+       ]
+      },
+      "maintainers": {
+       "available": false,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": null,
+       "reason": "fetch failed"
+      },
+      "provenance": {
+       "available": true,
+       "source": "https://registry.npmjs.org/-/npm/v1/attestations/request@2.88.2",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": {
+        "present": false,
+        "predicateType": null
+       }
+      },
+      "transitiveReach": {
+       "available": true,
+       "source": "https://api.deps.dev/v3/systems/npm/packages/request/versions/2.88.2:dependencies",
+       "fetchedAt": "2026-11-29T22:21:45.250Z",
+       "value": {
+        "reach": 1,
+        "graphsMissing": 0
+       }
+      },
+      "maintainerChange": {
+       "available": true,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:45.249Z",
+       "value": {
+        "status": "history-insufficient",
+        "events": []
+       }
+      },
+      "provenanceRegression": {
+       "available": true,
+       "source": "https://registry.npmjs.org/-/npm/v1/attestations/request@2.88.2",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": {
+        "status": "history-insufficient",
+        "reason": "history is empty"
+       }
+      },
+      "newInstallScript": {
+       "available": false,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:45.249Z",
+       "value": null,
+       "reason": "full packument unavailable"
+      },
+      "publisherChange": {
+       "available": false,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": null,
+       "reason": "fetch failed"
+      },
+      "newDependency": {
+       "available": false,
+       "source": "https://registry.npmjs.org/request",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": null,
+       "reason": "fetch failed"
+      }
+     }
+    },
+    {
+     "name": "node-sass",
+     "installedVersion": "7.0.3",
+     "state": "Dead",
+     "stateReason": "installed version is deprecated",
+     "signals": {
+      "lastPublish": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": "2023-05-20T06:03:42.097Z"
+      },
+      "deprecated": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": true
+      },
+      "hasInstallScript": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": true
+      },
+      "advisories": {
+       "available": true,
+       "source": "https://api.osv.dev/v1/querybatch",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": []
+      },
+      "maintainers": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": [
+        "nex3",
+        "xzyfer"
+       ]
+      },
+      "provenance": {
+       "available": true,
+       "source": "https://registry.npmjs.org/-/npm/v1/attestations/node-sass@7.0.3",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": {
+        "present": false,
+        "predicateType": null
+       }
+      },
+      "transitiveReach": {
+       "available": true,
+       "source": "https://api.deps.dev/v3/systems/npm/packages/node-sass/versions/7.0.3:dependencies",
+       "fetchedAt": "2026-11-29T22:21:45.250Z",
+       "value": {
+        "reach": 0,
+        "graphsMissing": 0
+       }
+      },
+      "maintainerChange": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": {
+        "status": "history-insufficient",
+        "events": []
+       }
+      },
+      "provenanceRegression": {
+       "available": true,
+       "source": "https://registry.npmjs.org/-/npm/v1/attestations/node-sass@7.0.3",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": {
+        "status": "history-insufficient",
+        "reason": "history is empty"
+       }
+      },
+      "newInstallScript": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": []
+      },
+      "publisherChange": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": {
+        "status": "same",
+        "installed": {
+         "version": "7.0.3",
+         "publisher": "xzyfer",
+         "method": "token",
+         "publishTime": "2022-09-08T08:37:32.202Z"
+        },
+        "earlier": {
+         "version": "7.0.2",
+         "publisher": "xzyfer",
+         "method": "token",
+         "publishTime": "2022-09-08T02:33:46.540Z"
+        }
+       }
+      },
+      "newDependency": {
+       "available": true,
+       "source": "https://registry.npmjs.org/node-sass",
+       "fetchedAt": "2026-11-29T22:21:46.391Z",
+       "value": null
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

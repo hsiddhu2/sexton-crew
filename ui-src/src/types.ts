@@ -80,6 +80,7 @@ export interface ChangesDoc {
   readonly material?: readonly string[];
   readonly keptQuiet?: readonly KeptQuiet[];
   readonly unreadable?: readonly string[];
+  readonly notComparable?: readonly string[];
   readonly alreadyJudged?: readonly string[];
 }
 
@@ -136,7 +137,19 @@ export interface Brief {
   readonly keptQuiet?: readonly KeptQuiet[];
   readonly leftOut?: number;
   readonly unreadable?: readonly UnreadableItem[];
+  readonly notComparable?: readonly NotComparableItem[];
   readonly notes?: readonly string[];
+}
+
+// A package whose signals could not all be read tonight. It is listed, never judged. Requirement 7.8.
+export interface NotComparableItem {
+  readonly changeId: string;
+  readonly target: string;
+  readonly label: string;
+  readonly package: string;
+  readonly signals: readonly string[];
+  readonly nights: number;
+  readonly lastReadNight?: string | null;
 }
 
 // A target or package that could not be read. The job reports it with no model call. Requirement 7.7.

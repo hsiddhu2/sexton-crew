@@ -117,6 +117,31 @@ def unreadable_items(changes, labels):
     return out
 
 
+def not_comparable_items(changes, labels):
+    """Packages that could not be compared tonight, with the signals that could not be read. No model reads these."""
+    out = []
+    for change in changes[:MAX_UNREADABLE]:
+        out.append(
+            {
+                "changeId": change["id"],
+                "target": change["target"],
+                "label": str(labels.get(change["target"], change["target"]))[:200],
+                "package": change["package"],
+                "signals": [str(s)[:40] for s in (change.get("unreadSignals") or [])[:20]],
+                "nights": int(change.get("unreadNights") or 1),
+                "lastReadNight": change.get("lastReadNight"),
+            }
+        )
+    return out
+
+
+def not_comparable_text(items):
+    if not items:
+        return ""
+    names = ", ".join(i["package"] for i in items[:5]) + (" and %d more" % (len(items) - 5) if len(items) > 5 else "")
+    return "%d package(s) could not be compared tonight, because some of their signals could not be read: %s. They are judged again after a full read." % (len(items), names)
+
+
 def unreadable_text(items):
     parts = []
     for item in items[:5]:
@@ -143,6 +168,7 @@ def _base(night, round_id, round_info, counts, kind, summary, kept_quiet, left_o
         "keptQuiet": list(kept_quiet or []),
         "leftOut": left_out,
         "unreadable": [],
+        "notComparable": [],
         "notes": [],
     }
 
@@ -155,7 +181,7 @@ def kept_quiet_text(kept_quiet, shown=5):
     return " ".join(parts)
 
 
-def first_look_brief(night, round_id, round_info, counts, parts, compared_labels=(), kept_quiet=None, left_out=0, unreadable=()):
+def first_look_brief(night, round_id, round_info, counts, parts, compared_labels=(), kept_quiet=None, left_out=0, unreadable=(), not_comparable=()):
     """The Brief of a Round in which at least one Target had no earlier Snapshot. It is never an all-clear."""
     lines = ["First look. This is the first round for %d target(s), so there is nothing to compare yet. Changes are reported from the next night." % len(parts)]
     lines.extend(_part_text(p) for p in parts[:MAX_PARTS])
@@ -163,15 +189,18 @@ def first_look_brief(night, round_id, round_info, counts, parts, compared_labels
         lines.append("Compared with the last round, nothing that matters changed in %s." % ", ".join(compared_labels))
     if unreadable:
         lines.append(unreadable_text(unreadable))
+    if not_comparable:
+        lines.append(not_comparable_text(not_comparable))
     if kept_quiet:
         lines.append(kept_quiet_text(kept_quiet))
     brief = _base(night, round_id, round_info, counts, "first-look", " ".join(lines), kept_quiet, left_out)
     brief["firstLook"] = list(parts[:MAX_PARTS])
     brief["unreadable"] = list(unreadable)
+    brief["notComparable"] = list(not_comparable)
     return brief
 
 
-def quiet_brief(night, round_id, round_info, counts, baseline_night=None, kept_quiet=None, left_out=0, unreadable=()):
+def quiet_brief(night, round_id, round_info, counts, baseline_night=None, kept_quiet=None, left_out=0, unreadable=(), not_comparable=()):
     """The Brief of a Round in which every Target was compared and nothing was material.
 
     It says only that nothing that matters changed. It never says a package is healthy.
@@ -187,12 +216,17 @@ def quiet_brief(night, round_id, round_info, counts, baseline_night=None, kept_q
             text += " %d signal(s) that could be read last time could not be read tonight." % signals
     elif signals:
         text = "Quiet night, but not a clean one. Nothing that matters changed%s in %d package(s) in %d target(s). %d signal(s) that could be read last time could not be read tonight, so they say nothing either way." % (since, packages, targets, signals)
+    elif not_comparable:
+        text = "Quiet night, but not a clean one. Nothing that matters changed%s in the %d package(s) that could be compared." % (since, max(0, packages - len(not_comparable)))
     else:
         text = "Quiet night. Nothing that matters changed%s in %d package(s) in %d target(s). %s" % (since, packages, targets, QUIET_LINE)
     if unreadable:
         text += " " + unreadable_text(unreadable)
+    if not_comparable:
+        text += " " + not_comparable_text(not_comparable)
     if kept_quiet:
         text += " " + kept_quiet_text(kept_quiet)
     brief = _base(night, round_id, round_info, counts, "quiet", text, kept_quiet, left_out)
     brief["unreadable"] = list(unreadable)
+    brief["notComparable"] = list(not_comparable)
     return brief

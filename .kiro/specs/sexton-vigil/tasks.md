@@ -159,6 +159,11 @@ Every task names the requirements it implements and its tier. Property tests car
   - Tests: the Night log names the repository, the judge input carries the label, the page shows no internal id and no "ok to unavailable" and offers keep-quiet only on a package, the fool route falls back and says so, and the page says so.
   - _Requirements: 8.12, 10.11, 16.8_
 
+- [x] 31. No alarm from a signal that could not be read (Tier 1)
+  - `unread_signals`, `read_view`, `carry_last_read` and `FLAG_SIGNAL` in `snapshot.py`. `diff` compares with the last full read and emits `not-comparable`. The gate lists it apart. The job writes `notComparable` and the 3-night line. The Writer checks the list. The page shows "Could not be compared tonight".
+  - Tests: the three real scans, trimmed to two packages, give material changes with the raw diff and none with the rule, in every order. P20 in two forms. A real worsening on a full read is still sent. A Possessed flag on its own readable signal is sent, and is not when that signal is unread. The replays take the old path. Four unread nights on a fake clock give one line per package and no wake. The Writer keeps a good list. The page lists each package once.
+  - _Requirements: 7.8_
+
 ## Proof on Kiro Crew 0.13.1
 
 ### First runs (28 Nov 2026)

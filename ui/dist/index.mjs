@@ -430,6 +430,7 @@ var KIND_TEXT = {
 	"publisher-token": "publisher moved to a token",
 	"publisher-change": "publisher changed",
 	"signal-unavailable": "signal could not be read",
+	"not-comparable": "could not be compared tonight",
 	"target-unavailable": "target could not be read",
 	"package-unavailable": "version could not be found"
 };
@@ -895,6 +896,45 @@ function BriefBody({ brief, timeZone }) {
 				})
 			]
 		}) : null,
+		brief.notComparable && brief.notComparable.length ? /* @__PURE__ */ jsxs("div", {
+			className: "sv-group",
+			children: [
+				/* @__PURE__ */ jsxs("h3", {
+					className: "sv-group-head",
+					children: ["Could not be compared tonight ", /* @__PURE__ */ jsx("span", {
+						className: "sv-count",
+						children: brief.notComparable.length
+					})]
+				}),
+				/* @__PURE__ */ jsx("p", {
+					className: "sv-note",
+					children: "Some signals of these packages could not be read, so tonight is not compared with the last full read. No model was asked about them. They are judged again after a full read."
+				}),
+				/* @__PURE__ */ jsx("ul", {
+					className: "sv-list",
+					children: brief.notComparable.map((n) => /* @__PURE__ */ jsxs("li", { children: [
+						/* @__PURE__ */ jsx("strong", { children: /* @__PURE__ */ jsx(OutsideText, {
+							value: n.package,
+							max: 200
+						}) }),
+						" ",
+						"in ",
+						/* @__PURE__ */ jsx(OutsideText, {
+							value: n.label,
+							max: 200
+						}),
+						". Could not be read: ",
+						/* @__PURE__ */ jsx(OutsideText, {
+							value: n.signals.join(", "),
+							max: 400
+						}),
+						".",
+						n.nights >= 3 ? ` Not fully read for ${n.nights} nights in a row.` : "",
+						n.lastReadNight ? ` Last full read: night ${n.lastReadNight}.` : " There is no full read yet."
+					] }, n.changeId))
+				})
+			]
+		}) : null,
 		groups.map((g) => /* @__PURE__ */ jsxs("div", {
 			className: "sv-group",
 			children: [/* @__PURE__ */ jsxs("h3", {
@@ -979,6 +1019,7 @@ function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone =
 	const material = new Set(doc.material ?? []);
 	const unreadable = new Set(doc.unreadable ?? []);
 	const already = new Set(doc.alreadyJudged ?? []);
+	const notComparable = new Set(doc.notComparable ?? []);
 	const quiet = new Map((doc.keptQuiet ?? []).map((k) => [k.change.id, k.waiver.expiresAt]));
 	const label = (id, given) => given || (targets.find((t) => t.id === id)?.kind === "workspace" ? "Workspace" : targets.find((t) => t.id === id)?.label) || (id === "workspace" ? "Workspace" : id);
 	return /* @__PURE__ */ jsxs("section", {
@@ -1049,14 +1090,14 @@ function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone =
 						/* @__PURE__ */ jsx("td", { children: c.kind === "target-unavailable" ? `${label(c.target, c.targetLabel)} could not be read tonight` : kindText(c.kind) }),
 						/* @__PURE__ */ jsx("td", {
 							className: "sv-mono",
-							children: c.kind === "target-unavailable" ? "" : /* @__PURE__ */ jsx(OutsideText, {
+							children: c.kind === "target-unavailable" || c.kind === "not-comparable" ? "" : /* @__PURE__ */ jsx(OutsideText, {
 								value: c.from ?? "none",
 								max: 80
 							})
 						}),
 						/* @__PURE__ */ jsx("td", {
 							className: "sv-mono",
-							children: c.kind === "target-unavailable" ? "" : /* @__PURE__ */ jsx(OutsideText, {
+							children: c.kind === "target-unavailable" || c.kind === "not-comparable" ? "" : /* @__PURE__ */ jsx(OutsideText, {
 								value: c.to ?? "none",
 								max: 80
 							})
@@ -1069,7 +1110,7 @@ function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone =
 								max: 80
 							}) : "none proposed"
 						}),
-						/* @__PURE__ */ jsx("td", { children: material.has(c.id) ? "Yes, material" : unreadable.has(c.id) ? "No, it could not be read, so there is nothing to judge" : already.has(c.id) ? "No, already sent to the Judge tonight" : quiet.has(c.id) ? `No, kept quiet by you until ${formatDate(quiet.get(c.id), timeZone)}` : "No, not material" })
+						/* @__PURE__ */ jsx("td", { children: material.has(c.id) ? "Yes, material" : unreadable.has(c.id) ? "No, it could not be read, so there is nothing to judge" : notComparable.has(c.id) ? "No, some signals could not be read, so it could not be compared tonight" : already.has(c.id) ? "No, already sent to the Judge tonight" : quiet.has(c.id) ? `No, kept quiet by you until ${formatDate(quiet.get(c.id), timeZone)}` : "No, not material" })
 					] }, c.id)) })]
 				})
 			})

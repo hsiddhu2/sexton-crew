@@ -330,3 +330,15 @@ test("the state document says how many times a night was tried and whether it wa
   assert.deepEqual([round.attempt, round.closed, round.unreadable], [3, true, ["hsiddhu2/sexton-demo"]]);
   fs.rmSync(data, { recursive: true, force: true });
 });
+
+test("packages that could not be compared tonight are kept beside the entries, never judged, and a malformed list is left out", async () => {
+  const { buildBrief: build, notComparableProblem, templateBriefProblem } = await import("../../backend/server.mjs");
+  const item = { changeId: "n".repeat(64), target: "repo-hsiddhu2-sexton-demo", label: "hsiddhu2/sexton-demo", package: "request", signals: ["deprecated", "lastPublish"], nights: 1, lastReadNight: "2026-11-29" };
+  const judgeInput = { night: "2026-11-30", roundId: "2026-11-30-2", round: { status: "complete" }, changes: [], notComparable: [item] };
+  assert.deepEqual(build({ judgeInput, candidate: null, now: 0, writtenBy: "judge" }).notComparable, [item]);
+  const bad = build({ judgeInput: { ...judgeInput, notComparable: [{ ...item, signals: "deprecated" }] }, candidate: null, now: 0, writtenBy: "judge" });
+  assert.deepEqual(bad.notComparable, []);
+  assert.ok(bad.notes.some((n) => /could not be compared tonight could not be read/.test(n)));
+  assert.equal(notComparableProblem([{ ...item, nights: 0 }]), "a notComparable item has no count of nights");
+  assert.throws(() => templateBriefProblem({ kind: "quiet", writtenBy: "template", entries: [], summary: "s", firstLook: [], notComparable: [{ ...item, package: 3 }] }, "2026-11-30"), /no package/);
+});

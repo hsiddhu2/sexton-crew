@@ -114,6 +114,26 @@ function BriefBody({ brief, timeZone }: { readonly brief: Brief; readonly timeZo
           </ul>
         </div>
       ) : null}
+      {brief.notComparable && brief.notComparable.length ? (
+        <div className="sv-group">
+          <h3 className="sv-group-head">
+            Could not be compared tonight <span className="sv-count">{brief.notComparable.length}</span>
+          </h3>
+          <p className="sv-note">Some signals of these packages could not be read, so tonight is not compared with the last full read. No model was asked about them. They are judged again after a full read.</p>
+          <ul className="sv-list">
+            {brief.notComparable.map((n) => (
+              <li key={n.changeId}>
+                <strong>
+                  <OutsideText value={n.package} max={200} />
+                </strong>{" "}
+                in <OutsideText value={n.label} max={200} />. Could not be read: <OutsideText value={n.signals.join(", ")} max={400} />.
+                {n.nights >= 3 ? ` Not fully read for ${n.nights} nights in a row.` : ""}
+                {n.lastReadNight ? ` Last full read: night ${n.lastReadNight}.` : " There is no full read yet."}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {groups.map((g) => (
         <div className="sv-group" key={g.verdict}>
           <h3 className="sv-group-head">

@@ -52,6 +52,7 @@ const KIND_TEXT: Readonly<Record<string, string>> = {
   "publisher-token": "publisher moved to a token",
   "publisher-change": "publisher changed",
   "signal-unavailable": "signal could not be read",
+  "not-comparable": "could not be compared tonight",
   "target-unavailable": "target could not be read",
   "package-unavailable": "version could not be found",
 };

@@ -227,6 +227,25 @@ describe("the axios replay", () => {
 describe("the page out of Demo mode", () => {
   const live = (extra: Partial<StateDoc> = {}): StateDoc => ({ now: "2026-11-28T09:00:00Z", config: { ...CONFIG, demoMode: false }, demo: false, targets: [], changes: { changes: [] }, brief: null, nightlog: [], history: [], replays: [], next: "Add a repository to watch or turn on the Workspace target.", ...extra });
 
+  it("lists packages that could not be compared tonight once, with the signals that could not be read", async () => {
+    const items = [
+      { changeId: "n".repeat(64), target: "repo-hsiddhu2-sexton-demo", label: "hsiddhu2/sexton-demo", package: "request", signals: ["deprecated", "lastPublish", "maintainers", "newDependency", "newInstallScript", "publisherChange"], nights: 1, lastReadNight: "2026-11-29" },
+      { changeId: "m".repeat(64), target: "repo-hsiddhu2-sexton-demo", label: "hsiddhu2/sexton-demo", package: "node-sass", signals: ["deprecated", "lastPublish"], nights: 3, lastReadNight: "2026-11-27" },
+    ];
+    const changes = items.map((i) => ({ id: i.changeId, target: i.target, package: i.package, kind: "not-comparable", from: null, to: i.signals.join(","), signals: [] }));
+    const brief = { night: "2026-11-30", roundId: "2026-11-30-1", kind: "quiet", writtenBy: "template", finishedAt: "2026-11-30T12:01:00Z", roundStatus: "complete", entries: [], summary: "Quiet night, but not a clean one. Nothing that matters changed since the round of 2026-11-29 in the 8 package(s) that could be compared. 2 package(s) could not be compared tonight, because some of their signals could not be read: request, node-sass. They are judged again after a full read.", notComparable: items };
+    await renderWith(live({ brief: brief as unknown as StateDoc["brief"], changes: { changes, material: [], notComparable: changes.map((c) => c.id) } as unknown as StateDoc["changes"], history: [{ id: "2026-11-30-1", night: "2026-11-30", status: "complete", trigger: "scheduled", brief: { kind: "quiet", verdicts: {} } }] as unknown as StateDoc["history"] }));
+    const section = document.getElementById("sv-brief")!.closest("section")!;
+    expect(within(section).getByText("Could not be compared tonight")).toBeTruthy();
+    const rows = within(section).getAllByRole("listitem").map((li) => li.textContent);
+    expect(rows).toEqual([
+      "request in hsiddhu2/sexton-demo. Could not be read: deprecated, lastPublish, maintainers, newDependency, newInstallScript, publisherChange. Last full read: night 2026-11-29.",
+      "node-sass in hsiddhu2/sexton-demo. Could not be read: deprecated, lastPublish. Not fully read for 3 nights in a row. Last full read: night 2026-11-27.",
+    ]);
+    expect(screen.getAllByText("No, some signals could not be read, so it could not be compared tonight")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /Keep request quiet/ })).toBeNull();
+  });
+
   it("reports what could not be read in the Brief with its reason and time, with no Judge entry", async () => {
     const item = { changeId: "u".repeat(64), target: "repo-hsiddhu2-sexton-demo", label: "hsiddhu2/sexton-demo", package: "*", kind: "target-unavailable", reason: "the scan did not finish in 300 seconds", reasonKind: "timeout", at: "2026-11-28T06:05:00Z" };
     const change = { id: item.changeId, target: item.target, package: "*", kind: "target-unavailable", from: "ok", to: "unavailable", signals: [] };

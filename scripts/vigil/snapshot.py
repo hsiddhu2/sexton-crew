@@ -17,6 +17,19 @@ POSSESSING_FLAGS = ("maintainer-change", "provenance-regression", "new-install-s
 FLAGS = POSSESSING_FLAGS + ("publisher-change",)
 
 
+# The one signal each flag rests on. A Possessed change on a readable flag signal stays comparable when another
+# signal could not be read. Every other signal of the package is "unrelated" to that flag (Requirement 7.8).
+FLAG_SIGNAL = {
+    "maintainer-change": "maintainerChange",
+    "provenance-regression": "provenanceRegression",
+    "new-install-script": "newInstallScript",
+    "new-dependency-risk": "newDependency",
+    "publisher-token": "publisherChange",
+    "publisher-change": "publisherChange",
+}
+UNREAD_NIGHTS_REPORTED = 3
+
+
 class SnapshotError(ValueError):
     """The snapshot text or shape is not valid."""
 
@@ -99,6 +112,47 @@ def reach_of(package):
 
 # A replay's recorded timeline segment. Only a replay builds it. A live scan never carries it (Requirement 12.11).
 RECORDED_SIGNAL = "recordedHistory"
+
+
+def unread_signals(package):
+    """Names of the package's signals that could not be read. Sexton does not say which signals decided a State, so
+    every signal it returned for the package counts (Requirement 7.8)."""
+    signals = package.get("signals") or {}
+    return sorted(n for n, v in signals.items() if n != RECORDED_SIGNAL and (not isinstance(v, dict) or v.get("available") is not True))
+
+
+def read_view(package):
+    """The package as last fully read: its State, reason and signals from `lastRead` when a Round recorded one."""
+    last = package.get("lastRead")
+    if isinstance(last, dict):
+        return dict(package, state=last["state"], reason=last.get("reason", ""), signals=last.get("signals") or {})
+    return package
+
+
+def carry_last_read(package, previous, night):
+    """Add `lastRead` and `unreadNights` to a package of a real Round.
+
+    lastRead is the State, reason and signals of the last night every signal was read, with that night. When tonight
+    is not fully read, it is carried over from the earlier Snapshot. unreadNights counts nights in a row with a signal
+    that could not be read.
+    """
+    unread = unread_signals(package)
+    if not unread:
+        package["lastRead"] = {"night": night, "state": package["state"], "reason": package.get("reason", ""), "signals": package.get("signals") or {}}
+        package["unreadNights"] = 0
+        return package
+    last = None
+    nights = 1
+    if previous is not None:
+        if isinstance(previous.get("lastRead"), dict):
+            last = previous["lastRead"]
+        elif "lastRead" not in previous and not unread_signals(previous):
+            last = {"night": None, "state": previous["state"], "reason": previous.get("reason", ""), "signals": previous.get("signals") or {}}
+        prior = previous.get("unreadNights")
+        nights = (prior if isinstance(prior, int) else (1 if unread_signals(previous) else 0)) + 1
+    package["lastRead"] = last
+    package["unreadNights"] = nights
+    return package
 
 
 def package_from_sexton(raw, version_source, extra=None):

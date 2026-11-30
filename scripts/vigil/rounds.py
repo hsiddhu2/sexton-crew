@@ -293,6 +293,15 @@ def run_round(env, config, decision, repos, cap_lines, history):
         status = "late-complete" if decision.late_minutes else "complete"
     info = {"id": round_id, "trigger": decision.trigger, "startedAt": iso(started), "endedAt": iso(ended), "status": status}
     unread_now = [t for t in targets if t["status"] != "ok"]
+    # Keep the last full read of each package, so a night with a signal that could not be read never becomes a
+    # change on the next night (Requirement 7.8). A carried-over Target already holds its own.
+    for target in targets:
+        if target["status"] != "ok" or target.get("carriedFrom"):
+            continue
+        found = diff.baseline_for(history, target["id"], round_id)
+        earlier = {p["name"]: p for p in (found[1]["packages"] if found else [])}
+        for package in target["packages"]:
+            snap.carry_last_read(package, earlier.get(package["name"]), night)
     scheduled = decision.trigger in due.SCHEDULED
     if scheduled:
         info["attempt"] = decision.attempt
@@ -337,6 +346,10 @@ def run_round(env, config, decision, repos, cap_lines, history):
         log.append(line(env, "info", note))
     unread_signals = sum(1 for c in changes if c["kind"] == "signal-unavailable")
     unreadable = brief_template.unreadable_items(gated["unreadable"], {t["id"]: t["label"] for t in targets})
+    not_comparable = brief_template.not_comparable_items(gated["notComparable"], {t["id"]: t["label"] for t in targets})
+    for item in not_comparable:
+        if item["nights"] == snap.UNREAD_NIGHTS_REPORTED:
+            log.append(line(env, "warn", "%s in %s: %s could not be read for %d nights in a row. Vigil waits for a full read before it judges this package." % (item["package"], item["label"], ", ".join(item["signals"]), item["nights"])))
     counts = {
         "targets": len(targets),
         "packages": sum(len(t["packages"]) for t in targets),
@@ -349,6 +362,7 @@ def run_round(env, config, decision, repos, cap_lines, history):
         "notMaterial": gated["ignored"],
         "unreadSignals": unread_signals,
         "unreadable": len(gated["unreadable"]),
+        "notComparable": len(gated["notComparable"]),
         "alreadyJudged": len(already),
     }
     wakes = bool(gated["material"])
@@ -386,6 +400,7 @@ def run_round(env, config, decision, repos, cap_lines, history):
         "leftOut": gated["leftOut"],
         "notMaterial": gated["ignored"],
         "unreadable": [c["id"] for c in gated["unreadable"]],
+        "notComparable": [c["id"] for c in gated["notComparable"]],
         "alreadyJudged": [c["id"] for c in already],
     }
     if wakes:
@@ -401,11 +416,12 @@ def run_round(env, config, decision, repos, cap_lines, history):
             "evidence": {"folder": "evidence/" + round_id, "files": sorted(scan_files)},
             "firstLook": first_look_parts,
             "unreadable": unreadable,
+            "notComparable": not_comparable,
         }
     elif first_look_parts:
-        files["brief.json"] = brief_template.first_look_brief(night, round_id, info, counts, first_look_parts, compared_labels, gated["keptQuiet"], gated["leftOut"], unreadable)
+        files["brief.json"] = brief_template.first_look_brief(night, round_id, info, counts, first_look_parts, compared_labels, gated["keptQuiet"], gated["leftOut"], unreadable, not_comparable)
     else:
-        files["brief.json"] = brief_template.quiet_brief(night, round_id, info, counts, baseline_nights[-1] if baseline_nights else None, gated["keptQuiet"], gated["leftOut"], unreadable)
+        files["brief.json"] = brief_template.quiet_brief(night, round_id, info, counts, baseline_nights[-1] if baseline_nights else None, gated["keptQuiet"], gated["leftOut"], unreadable, not_comparable)
     files["nightlog.json"] = log
     stage.write_batch(paths.staging, round_id, files, iso(ended))
     ok = stage.wait_promoted(paths.snapshots, round_id, WRITER_WAIT_SECONDS, env.clock, env.sleep)

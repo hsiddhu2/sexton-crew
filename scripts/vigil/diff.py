@@ -130,6 +130,10 @@ def diff_target(old_target, new_target, scan_time=""):
             continue
         if before["version"] != after["version"]:
             changes.append(_make(new_target, after, "version-changed", before["version"], after["version"]))
+        if "lastRead" in after:
+            # A real Round. Compare with the last full read, and only when tonight was fully read too (Requirement 7.8).
+            changes.extend(_compare_read(new_target, snap.read_view(before), after))
+            continue
         if before["state"] != after["state"]:
             changes.append(_make(new_target, after, "state-changed", before["state"], after["state"]))
         old_adv, new_adv = snap.advisories_of(before), snap.advisories_of(after)
@@ -150,6 +154,57 @@ def diff_target(old_target, new_target, scan_time=""):
             if snap.is_available(before, name) and not snap.is_available(after, name):
                 changes.append(_make(new_target, after, "signal-unavailable", name, "unavailable", names=(name,)))
     return sorted(changes, key=lambda c: (c["target"], c["package"], c["kind"], c["id"]))
+
+
+def _not_comparable(target, before, after, unread):
+    change = _make(target, after, "not-comparable", None, ",".join(unread))
+    change["unreadSignals"] = list(unread)
+    change["unreadNights"] = after.get("unreadNights", 1)
+    change["lastReadNight"] = (after.get("lastRead") or {}).get("night")
+    return change
+
+
+def _compare_read(target, before, after):
+    """Changes of a package between its last full read and tonight.
+
+    When a signal could not be read tonight, or the package was never fully read, nothing but a flag that became true
+    on a readable signal is compared, and one "not-comparable" Change says which signals could not be read.
+    """
+    unread = snap.unread_signals(after)
+    never = before.get("lastRead", "x") is None or snap.unread_signals(before)
+    if not unread and not never:
+        return _compare_full(target, before, after)
+    out = []
+    old_flags, new_flags = snap.signal_flags(before), snap.signal_flags(after)
+    raised = [f for f in snap.POSSESSING_FLAGS if new_flags[f] and not old_flags[f] and snap.FLAG_SIGNAL[f] not in unread and snap.is_available(before, snap.FLAG_SIGNAL[f])]
+    for flag in raised:
+        out.append(_make(target, after, flag, before["version"], after["version"]))
+    if raised and after["state"] == "Possessed" and before["state"] != "Possessed":
+        out.append(_make(target, after, "state-changed", before["state"], after["state"]))
+    out.append(_not_comparable(target, before, after, unread or snap.unread_signals(before) or ["no earlier full read"]))
+    return out
+
+
+def _compare_full(target, before, after):
+    """Both sides fully read: every kind of Change, as for any pair of packages."""
+    out = []
+    if before["state"] != after["state"]:
+        out.append(_make(target, after, "state-changed", before["state"], after["state"]))
+    old_adv, new_adv = snap.advisories_of(before), snap.advisories_of(after)
+    if old_adv is not None and new_adv is not None:
+        known = {a["id"] for a in old_adv}
+        for advisory in new_adv:
+            if advisory["id"] not in known:
+                out.append(_make(target, after, "advisory-added", None, advisory["id"], severity=advisory["severity"]))
+    old_flags, new_flags = snap.signal_flags(before), snap.signal_flags(after)
+    for flag in snap.FLAGS:
+        if new_flags[flag] and not old_flags[flag]:
+            out.append(_make(target, after, flag, before["version"], after["version"]))
+    if old_flags["new-install-script"] and new_flags["new-install-script"]:
+        added = sorted(snap.install_versions(after) - snap.install_versions(before))
+        if added:
+            out.append(_make(target, after, "new-install-script", ",".join(sorted(snap.install_versions(before))), ",".join(added)))
+    return out
 
 
 def diff(old, new):

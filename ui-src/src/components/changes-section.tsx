@@ -10,6 +10,7 @@ export function ChangesSection({ doc, targets, demo, firstNight, olderShown, tim
   const material = new Set(doc.material ?? []);
   const unreadable = new Set(doc.unreadable ?? []);
   const already = new Set(doc.alreadyJudged ?? []);
+  const notComparable = new Set(doc.notComparable ?? []);
   const quiet = new Map((doc.keptQuiet ?? []).map((k) => [k.change.id, k.waiver.expiresAt] as const));
   const label = (id: string, given?: string | null) => given || (targets.find((t) => t.id === id)?.kind === "workspace" ? "Workspace" : targets.find((t) => t.id === id)?.label) || (id === "workspace" ? "Workspace" : id);
   return (
@@ -48,11 +49,11 @@ export function ChangesSection({ doc, targets, demo, firstNight, olderShown, tim
                     <OutsideText value={label(c.target, c.targetLabel)} max={200} />
                   </td>
                   <td>{c.kind === "target-unavailable" ? `${label(c.target, c.targetLabel)} could not be read tonight` : kindText(c.kind)}</td>
-                  <td className="sv-mono">{c.kind === "target-unavailable" ? "" : <OutsideText value={c.from ?? "none"} max={80} />}</td>
-                  <td className="sv-mono">{c.kind === "target-unavailable" ? "" : <OutsideText value={c.to ?? "none"} max={80} />}</td>
+                  <td className="sv-mono">{c.kind === "target-unavailable" || c.kind === "not-comparable" ? "" : <OutsideText value={c.from ?? "none"} max={80} />}</td>
+                  <td className="sv-mono">{c.kind === "target-unavailable" || c.kind === "not-comparable" ? "" : <OutsideText value={c.to ?? "none"} max={80} />}</td>
                   <td>{c.state ? <StateChip state={c.state} /> : null}</td>
                   <td className="sv-mono">{c.remedy?.safeVersion ? <OutsideText value={c.remedy.safeVersion} max={80} /> : "none proposed"}</td>
-                  <td>{material.has(c.id) ? "Yes, material" : unreadable.has(c.id) ? "No, it could not be read, so there is nothing to judge" : already.has(c.id) ? "No, already sent to the Judge tonight" : quiet.has(c.id) ? `No, kept quiet by you until ${formatDate(quiet.get(c.id), timeZone)}` : "No, not material"}</td>
+                  <td>{material.has(c.id) ? "Yes, material" : unreadable.has(c.id) ? "No, it could not be read, so there is nothing to judge" : notComparable.has(c.id) ? "No, some signals could not be read, so it could not be compared tonight" : already.has(c.id) ? "No, already sent to the Judge tonight" : quiet.has(c.id) ? `No, kept quiet by you until ${formatDate(quiet.get(c.id), timeZone)}` : "No, not material"}</td>
                 </tr>
               ))}
             </tbody>

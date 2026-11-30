@@ -274,6 +274,17 @@ export function unreadableProblem(items) {
   return null;
 }
 
+// Packages that could not be compared tonight. The job writes the list, never the Judge. Requirement 7.8.
+export function notComparableProblem(items) {
+  if (!Array.isArray(items) || items.length > 50) return "notComparable is not a list of at most 50 items";
+  for (const item of items) {
+    if (!item || typeof item !== "object" || typeof item.target !== "string" || typeof item.label !== "string" || typeof item.package !== "string") return "a notComparable item has no package";
+    if (!Array.isArray(item.signals) || item.signals.length > 20 || item.signals.some((s) => typeof s !== "string" || s.length > 40)) return "a notComparable item has no short list of signals";
+    if (!Number.isInteger(item.nights) || item.nights < 1) return "a notComparable item has no count of nights";
+  }
+  return null;
+}
+
 export function templateBriefProblem(value, night) {
   if (!value || typeof value !== "object") throw new RejectError("brief is not an object");
   if (!BRIEF_KINDS.includes(value.kind)) throw new RejectError("a template brief is neither first-look nor quiet");
@@ -281,6 +292,8 @@ export function templateBriefProblem(value, night) {
   if (partProblem) throw new RejectError(partProblem);
   const unreadable = unreadableProblem(value.unreadable ?? []);
   if (unreadable) throw new RejectError(unreadable);
+  const notComparable = notComparableProblem(value.notComparable ?? []);
+  if (notComparable) throw new RejectError(notComparable);
   if (value.kind === "first-look" && (!Array.isArray(value.firstLook) || value.firstLook.length === 0)) throw new RejectError("a first-look brief has no first-look part");
   if (value.kind === "quiet" && Array.isArray(value.firstLook) && value.firstLook.length) throw new RejectError("a quiet brief cannot hold a first-look part");
   if (value.writtenBy !== "template") throw new RejectError("a staged brief must be a template brief");
@@ -448,6 +461,13 @@ function firstLookOf(judgeInput, notes) {
   return [];
 }
 
+function notComparableOf(judgeInput, notes) {
+  if (judgeInput.notComparable === undefined) return [];
+  if (notComparableProblem(judgeInput.notComparable) === null) return judgeInput.notComparable;
+  notes.push("The list of packages that could not be compared tonight could not be read, so it is left out.");
+  return [];
+}
+
 function unreadableOf(judgeInput, notes) {
   if (judgeInput.unreadable === undefined) return [];
   if (unreadableProblem(judgeInput.unreadable) === null) return judgeInput.unreadable;
@@ -505,6 +525,7 @@ export function buildBrief({ judgeInput, candidate, now, writtenBy, reason, reco
     summary,
     firstLook: firstLookOf(judgeInput, notes),
     unreadable: unreadableOf(judgeInput, notes),
+    notComparable: notComparableOf(judgeInput, notes),
     keptQuiet: Array.isArray(judgeInput.keptQuiet) ? judgeInput.keptQuiet : [],
     leftOut: Number.isInteger(judgeInput.leftOut) ? judgeInput.leftOut : 0,
     notes,
