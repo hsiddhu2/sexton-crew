@@ -235,6 +235,16 @@ Every task names the requirements it implements and its tier. Property tests car
 - The leftover attempt of night 2026-11-30, from the third checks, was taken out of the installed app's data with the gateway stopped. Its Snapshot, Brief, changes file, promotion marker, staging folder and scan output were moved aside, out of the data folder, and so were its four Night log lines. The log lines had to go too, because the Writer keeps only the first line for each line id and the next Round reuses the round id. With the due rule, the owner's night 2026-11-30 then starts as attempt 1 of 3.
 - The "Could not be compared tonight" block was shown from fixture data in a page render outside the gateway.
 
+### Install from the git address (30 Nov 2026)
+
+- The repository was published at https://github.com/hsiddhu2/sexton-crew. The app installed from a local folder was uninstalled first, and its data folder was moved off the machine's app folder, so the install started with no data.
+- `kirocrew app install https://github.com/hsiddhu2/sexton-crew`, the README command, cloned the repository with the owner's git credentials at the newest commit and installed Sexton Vigil 0.1.0, disabled. Kiro Crew records the clone as the app's source and names it a local install.
+- Enable in the dashboard asked to trust this one app. After the trust the app was enabled and appeared in the sidebar.
+- The page opened in Demo mode with the seeded Brief. Its only calls were to the Writer through the gateway on localhost: `state`, `fool`, `replay/keyv/run` and `replay/axios/run`. No request left the machine. The Writer's only socket was its loopback listener.
+- "Replay this night" worked for keyv (two changes sent, two alarms on `newInstallScript`) and for axios (one alarm on `recordedHistory`, and what npm did after). No model was called. "Run it with the Judge" was not pressed.
+- "Send a false Brief to the checks" was refused, with each false entry in plain words and "Nothing was stored."
+- Not done here: Demo mode was not turned off, so no repository was added and the run button was not pressed from this install. Task 17 stays open for that step.
+
 ## Tier map
 
 | Tier | Requirements |
