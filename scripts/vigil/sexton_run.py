@@ -25,6 +25,8 @@ KIND_SCAN = "scan"
 
 class ScanFailure(Exception):
     def __init__(self, reason, sexton_unavailable=False, kind=None):
+        # Stored without a closing period, so every sentence that quotes it ends in exactly one.
+        reason = str(reason).rstrip(" .") or "the scan failed"
         super().__init__(reason)
         self.reason = reason
         self.sexton_unavailable = sexton_unavailable

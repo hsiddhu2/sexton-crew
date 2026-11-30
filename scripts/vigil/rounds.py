@@ -281,7 +281,7 @@ def run_round(env, config, decision, repos, cap_lines, history):
         except sexton_run.ScanFailure as failure:
             target["reason"] = failure.reason
             target["reasonKind"] = failure.kind
-            log.append(line(env, "error", "%s: the scan failed. %s" % (item["label"], failure.reason)))
+            log.append(line(env, "error", "%s: the scan failed. %s." % (item["label"], failure.reason)))
             if failure.sexton_unavailable and not any(t["status"] == "ok" for t in targets):
                 sexton_down = failure.reason
     ended = env.now()

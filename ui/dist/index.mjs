@@ -666,6 +666,19 @@ function StateChip({ state }) {
 		}), look.label]
 	});
 }
+// src/logic/unreadable.ts
+function unreadableAdvice(kind) {
+	switch (kind) {
+		case "timeout": return "Sexton did not finish within the time limit. The scan waits on the npm registry and the advisory service, and they were slow to answer. Press Run tonight's rounds now to try again.";
+		case "sexton": return "Sexton could not start. Check the Sexton command in Settings, then press Run tonight's rounds now.";
+		case "time-limit": return "The round ran out of time before this target. Press Run tonight's rounds now to try again.";
+		case "scan": return "Sexton could not scan it. Check that the address is right and the repository is public.";
+		default: return "Press Run tonight's rounds now to try again.";
+	}
+}
+function bareReason(reason) {
+	return String(reason ?? "unknown").trim().replace(/[\s.]+$/, "") || "unknown";
+}
 // src/components/first-look.tsx
 function FirstLook({ parts, timeZone }) {
 	return /* @__PURE__ */ jsxs("div", { children: [parts.map((part) => /* @__PURE__ */ jsxs("div", {
@@ -678,7 +691,7 @@ function FirstLook({ parts, timeZone }) {
 			})]
 		}), part.status !== "ok" ? /* @__PURE__ */ jsxs("p", { children: [
 			"Could not be read on its first night: ",
-			part.reason ?? "unknown reason",
+			bareReason(part.reason),
 			". Nothing is known about it yet."
 		] }) : /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsxs("p", {
 			className: "sv-meta",
@@ -752,16 +765,6 @@ function FirstLook({ parts, timeZone }) {
 		style: { marginTop: 12 },
 		children: "Changes are reported from the next night."
 	})] });
-}
-// src/logic/unreadable.ts
-function unreadableAdvice(kind) {
-	switch (kind) {
-		case "timeout": return "Sexton did not finish within the time limit. The scan waits on the npm registry and the advisory service, and they were slow to answer. Press Run tonight's rounds now to try again.";
-		case "sexton": return "Sexton could not start. Check the Sexton command in Settings, then press Run tonight's rounds now.";
-		case "time-limit": return "The round ran out of time before this target. Press Run tonight's rounds now to try again.";
-		case "scan": return "Sexton could not scan it. Check that the address is right and the repository is public.";
-		default: return "Press Run tonight's rounds now to try again.";
-	}
 }
 // src/components/brief-section.tsx
 function roundLabel(r) {
@@ -887,7 +890,7 @@ function BriefBody({ brief, timeZone }) {
 						}),
 						". Reason: ",
 						/* @__PURE__ */ jsx(OutsideText, {
-							value: u.reason,
+							value: bareReason(u.reason),
 							max: 200
 						}),
 						". ",
@@ -1787,7 +1790,7 @@ function GravesSection({ targets, changes, demo, timeZone, olderShown = false })
 					children: [/* @__PURE__ */ jsxs("p", { children: [
 						target.kind === "workspace" ? "The Workspace" : target.label,
 						" could not be read in the last round. It is shown as unavailable, not as fine. Reason: ",
-						target.reason ?? "unknown",
+						bareReason(target.reason),
 						"."
 					] }), /* @__PURE__ */ jsx("p", { children: unreadableAdvice(target.reasonKind) })]
 				}) : /* @__PURE__ */ jsxs(Fragment, { children: [

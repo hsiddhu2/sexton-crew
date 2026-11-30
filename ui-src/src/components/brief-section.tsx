@@ -9,7 +9,7 @@ import { DemoTag } from "./demo-tag";
 import { FirstLook } from "./first-look";
 import { Icon } from "./icon";
 import { OutsideText } from "./outside-text";
-import { unreadableAdvice } from "../logic/unreadable";
+import { bareReason, unreadableAdvice } from "../logic/unreadable";
 import { useTargetName } from "./target-names";
 
 export interface BriefSectionProps {
@@ -108,7 +108,7 @@ function BriefBody({ brief, timeZone }: { readonly brief: Brief; readonly timeZo
                 <strong>
                   <OutsideText value={u.package === "*" ? u.label : `${u.package} in ${u.label}`} max={300} />
                 </strong>{" "}
-                could not be read at <time dateTime={u.at}>{formatTime(u.at, timeZone)}</time>. Reason: <OutsideText value={u.reason} max={200} />. {unreadableAdvice(u.reasonKind)}
+                could not be read at <time dateTime={u.at}>{formatTime(u.at, timeZone)}</time>. Reason: <OutsideText value={bareReason(u.reason)} max={200} />. {unreadableAdvice(u.reasonKind)}
               </li>
             ))}
           </ul>

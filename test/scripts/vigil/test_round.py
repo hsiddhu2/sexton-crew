@@ -301,6 +301,18 @@ class Failures(Setup):
         changes = jload(os.path.join(self.data, "snapshots", "changes-2026-11-28-1.json"))
         self.assertEqual((changes["material"], len(changes["unreadable"])), ([], 1))
 
+    def test_a_reason_that_ends_in_a_period_is_quoted_with_exactly_one(self):
+        # Seen on a real gateway on 30 Nov 2026: "The repository may not exist or may be private.." on the page.
+        from vigil import sexton_run
+
+        self.assertEqual(sexton_run.ScanFailure("package.json was not found. The repository may not exist or may be private.").reason, "package.json was not found. The repository may not exist or may be private")
+        set_config(self.data, repositories=[REPO])
+        self.run_at(NIGHT1)
+        self.sexton.repos[REPO] = None
+        self.run_at(NIGHT2)
+        texts = [l["text"] for l in read_log(self.data)] + [jload(os.path.join(self.data, "snapshots", "brief-2026-11-28-1.json"))["summary"]]
+        self.assertFalse([t for t in texts if ".." in t], texts)
+
     def test_a_round_with_a_real_change_and_an_unreadable_target_sends_only_the_real_change(self):
         other = "https://github.com/example-owner/second"
         self.sexton.repos[other] = [sexton_package("alpha", "1.0.0")]

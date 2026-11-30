@@ -13,3 +13,9 @@ export function unreadableAdvice(kind: string | null | undefined): string {
       return "Press Run tonight's rounds now to try again.";
   }
 }
+
+// A reason quoted inside a sentence, without a closing period of its own, so the sentence ends in exactly one.
+export function bareReason(reason: string | null | undefined): string {
+  const text = String(reason ?? "unknown").trim().replace(/[\s.]+$/, "");
+  return text || "unknown";
+}

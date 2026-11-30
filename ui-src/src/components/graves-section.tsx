@@ -5,7 +5,7 @@ import { Grave } from "./grave";
 import { PackageDrawer } from "./package-drawer";
 import { WorkspacePanel } from "./workspace-panel";
 import { DemoTag } from "./demo-tag";
-import { unreadableAdvice } from "../logic/unreadable";
+import { bareReason, unreadableAdvice } from "../logic/unreadable";
 
 // The graves of each Target, one tab per Target. Requirement 10.3.
 export function GravesSection({ targets, changes, demo, timeZone, olderShown = false }: { readonly targets: readonly Target[]; readonly changes: readonly Change[]; readonly demo: boolean; readonly timeZone: string; readonly olderShown?: boolean }) {
@@ -62,7 +62,7 @@ export function GravesSection({ targets, changes, demo, timeZone, olderShown = f
             {target.status !== "ok" ? (
               <div className="sv-empty">
                 <p>
-                  {target.kind === "workspace" ? "The Workspace" : target.label} could not be read in the last round. It is shown as unavailable, not as fine. Reason: {target.reason ?? "unknown"}.
+                  {target.kind === "workspace" ? "The Workspace" : target.label} could not be read in the last round. It is shown as unavailable, not as fine. Reason: {bareReason(target.reason)}.
                 </p>
                 <p>{unreadableAdvice(target.reasonKind)}</p>
               </div>

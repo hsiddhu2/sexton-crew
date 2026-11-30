@@ -132,3 +132,12 @@ describe("Try to fool it in plain words", () => {
     expect(claimText(e)).toBe('It judged the whole target repo-hsiddhu2-sexton-demo: target could not be read from ok to unavailable. It gave the verdict "ignore".');
   });
 });
+
+describe("a quoted reason", () => {
+  it("ends in one period inside a sentence", async () => {
+    const { bareReason } = await import("../src/logic/unreadable");
+    expect(`Reason: ${bareReason("The repository may not exist or may be private.")}.`).toBe("Reason: The repository may not exist or may be private.");
+    expect(bareReason(" the scan did not finish in 300 seconds ")).toBe("the scan did not finish in 300 seconds");
+    expect(bareReason(undefined)).toBe("unknown");
+  });
+});

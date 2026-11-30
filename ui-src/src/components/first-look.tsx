@@ -2,6 +2,7 @@ import type { FirstLookPart } from "../types";
 import { OutsideText } from "./outside-text";
 import { SourceTime } from "./source-time";
 import { StateChip } from "./state-chip";
+import { bareReason } from "../logic/unreadable";
 
 // What each target already held on its first night. Never an all-clear. Requirement 9.6.
 export function FirstLook({ parts, timeZone }: { readonly parts: readonly FirstLookPart[]; readonly timeZone: string }) {
@@ -13,7 +14,7 @@ export function FirstLook({ parts, timeZone }: { readonly parts: readonly FirstL
             First look at <OutsideText value={part.label} max={120} />
           </h3>
           {part.status !== "ok" ? (
-            <p>Could not be read on its first night: {part.reason ?? "unknown reason"}. Nothing is known about it yet.</p>
+            <p>Could not be read on its first night: {bareReason(part.reason)}. Nothing is known about it yet.</p>
           ) : (
             <>
               <p className="sv-meta">
