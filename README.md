@@ -31,11 +31,13 @@ A replay makes no network call and no model call. Every time on a replay screen 
 - The GitHub repositories you list, up to 20.
 - The Workspace target: the npm packages behind your MCP servers and installed Crew apps. Vigil reads the launch command of each server in your user MCP file, in the MCP files of the folders you name, in the installed Crew apps and in the installed Kiro Powers.
 
-Every hour a job checks whether tonight's round is due. It runs the published Sexton command, stores a dated snapshot and compares it with the last one. It makes no model call. The Judge wakes only when a change matters, each round in a session of its own. It gives each change a verdict of alarm, watch or ignore, with Sexton's source and time as proof. When Sexton proposes a safe version, the Brief shows it beside the change.
+Every hour a job checks whether tonight's round is due. It runs the published Sexton command, stores a dated snapshot and compares it with the last one. It makes no model call. The Judge wakes only when a change matters, each round in a session of its own. It gives each change a verdict of alarm, watch or ignore, with Sexton's source and time as proof. When Sexton proposes a safe version, the Brief shows it beside the change. A change is never sent to the Judge twice in one night.
+
+When a target cannot be read, the Brief and the Night log say so, with the reason, the time and what you can do. No model is asked about it. A night that could not be read is tried again on a later hour, at most three times in all. Then it is closed, and the next night starts fresh. The run button works at any time.
 
 The page shows each time of a real round in the zone you set, and names the zone.
 
-You can keep a change quiet until a date, with a reason. The page lists what you keep quiet and lets you end it.
+You can keep a change on a package quiet until a date, with a reason. The page lists what you keep quiet and lets you end it.
 
 ## What it never does
 
@@ -50,7 +52,8 @@ You can keep a change quiet until a date, with a reason. The page lists what you
 
 - The Workspace scan covers servers started through `npx` or `npm exec`. Servers started any other way (`uvx`, `pipx`, `node` with a local file, `docker`, a URL) are listed as "not an npm package" and are not scanned.
 - Rounds need the Kiro Crew gateway to be running. Kiro Crew does not replay a run it missed. `kirocrew service install` keeps the gateway up. The app never runs it.
-- A repository scan that takes longer than 300 seconds is shown as unavailable for that night. The other targets are still scanned.
+- A scan that takes longer than 300 seconds is shown as unavailable for that round. The other targets are still scanned.
+- Sexton 0.1.0 reads no GitHub token and sets no time limit on its own registry and advisory requests. When those services are slow, a scan can hit the limit, and a signal that could not be read can change a package's State from one scan to the next.
 - Replays need `python3` on the PATH of the Kiro Crew gateway.
 
 ## Install
