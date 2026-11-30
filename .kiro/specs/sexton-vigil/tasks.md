@@ -228,6 +228,13 @@ Every task names the requirements it implements and its tier. Property tests car
 - The settings were then set back and checked on disk. The gateway was stopped.
 - The Judge was woken 0 times in these checks.
 
+### Fourth checks (30 Nov 2026)
+
+- No Round ran through the gateway and the Judge was not woken. Everything here is proven by tests and by the three recorded scans of 29 Nov 2026.
+- With the raw diff, three of the six ordered pairs of those scans gave a material State change: `node-sass` Alive to Dead, and `request` Restless to Dead. With task 31 no order of the three scans sends anything to the Judge (`test_comparable.py`).
+- The leftover attempt of night 2026-11-30, from the third checks, was taken out of the installed app's data with the gateway stopped. Its Snapshot, Brief, changes file, promotion marker, staging folder and scan output were moved aside, out of the data folder, and so were its four Night log lines. The log lines had to go too, because the Writer keeps only the first line for each line id and the next Round reuses the round id. With the due rule, the owner's night 2026-11-30 then starts as attempt 1 of 3.
+- The "Could not be compared tonight" block was shown from fixture data in a page render outside the gateway.
+
 ## Tier map
 
 | Tier | Requirements |
