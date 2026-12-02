@@ -116,7 +116,7 @@ This list holds only what was run.
 
 - Steering files in `.kiro/steering`, always included.
 - A spec in `.kiro/specs/sexton-vigil` (requirements, design and tasks). The tasks file marks what is done and records the proof on a real gateway.
-- A custom review agent, `.kiro/agents/vigil-reviewer.md`, with the read tool only. It has no shell and no write tool. It reviewed the diff of tasks 1 to 11 before their commits.
+- A custom review agent, `.kiro/agents/vigil-reviewer.md`, with the read tool only. It has no shell and no write tool. It reviewed the diff of every ticked task up to task 31, and its review of the tasks after task 11 is in `.kiro/specs/sexton-vigil/review-record.md`.
 - A `PreToolUse` hook, `.kiro/hooks/vigil-before-task-done.json`, meant to run `.kiro/hooks/scripts/pre-done.py` when a spec task is marked completed. The script was run by hand and passed. The IDE has not yet been seen to fire the hook.
 
 ## Licence
