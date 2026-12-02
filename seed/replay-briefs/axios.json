@@ -4,7 +4,7 @@
     {
       "changeId": "4441a964e135254cc323562e83ad90be6fbaae0596612f7af04f15348bd2e2c1",
       "verdict": "alarm",
-      "reason": "Sexton's recorded history scores axios 1.14.1 Possessed for a provenance regression: 1.14.1 has no provenance, and 1.14.0 had it. No one can trace who built 1.14.1.",
+      "reason": "Sexton's recorded history scores axios 1.14.1 Possessed for a provenance regression: 1.14.1 has no provenance, and 1.14.0 had it.",
       "signal": "recordedHistory",
       "sourceUrl": "https://registry.npmjs.org/axios",
       "fetchedAt": "2026-03-31T00:21:58.168Z"

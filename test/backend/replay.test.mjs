@@ -66,7 +66,7 @@ test("axios: the recorded timeline segment is the proof, and the Brief checks pa
   assert.deepEqual(doc.changes.map((c) => [c.kind, c.from, c.to]).sort(), [["state-changed", "Alive", "Possessed"], ["version-changed", "1.14.0", "1.14.1"]]);
   assert.deepEqual(doc.material, [doc.changes.find((c) => c.kind === "state-changed").id], "the gate sends the state change");
   assert.deepEqual(doc.brief.entries.map((e) => [e.kind, e.verdict, e.signal, e.sourceUrl, e.fetchedAt]), [["state-changed", "alarm", "recordedHistory", "https://registry.npmjs.org/axios", "2026-03-31T00:21:58.168Z"]]);
-  assert.match(doc.brief.entries[0].reason, /provenance regression: 1\.14\.1 has no provenance, and 1\.14\.0 had it/);
+  assert.equal(doc.brief.entries[0].reason, "Sexton's recorded history scores axios 1.14.1 Possessed for a provenance regression: 1.14.1 has no provenance, and 1.14.0 had it.", "the reason ends at what the recorded reason says");
   assert.deepEqual(doc.brief.notes, []);
   assert.equal(doc.gapMinutes, null);
   assert.deepEqual(doc.afterwards.map((a) => [a.at, a.version, a.state]), [["2026-03-31T03:29:00.000Z", "1.14.0", "Alive"]]);
