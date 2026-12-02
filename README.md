@@ -70,6 +70,8 @@ The app starts disabled. Kiro Crew refuses to enable it until you trust this one
 
 ## Sexton
 
+Sexton is the main project: https://github.com/hsiddhu2/sexton. Vigil is the scheduled re-scan agent of Sexton release 0.1.
+
 Vigil runs the published Sexton command, `npx --yes sexton@0.1.1` by default. The command is a setting, so you can point it at another install or at an absolute path. An update of Vigil keeps a command you already saved. Change it in Settings to move to 0.1.1. Vigil carries no copy of Sexton's engine.
 
 ## Next release
