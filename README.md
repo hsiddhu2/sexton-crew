@@ -55,7 +55,7 @@ You can keep a change on a package quiet until a date, with a reason. The page l
 - The Workspace scan covers servers started through `npx` or `npm exec`. Servers started any other way (`uvx`, `pipx`, `node` with a local file, `docker`, a URL) are listed as "not an npm package" and are not scanned.
 - Rounds need the Kiro Crew gateway to be running. Kiro Crew does not replay a run it missed. `kirocrew service install` keeps the gateway up. The app never runs it.
 - A scan that takes longer than 300 seconds is shown as unavailable for that round. The other targets are still scanned.
-- Sexton 0.1.0 reads no GitHub token and sets no time limit on its own registry and advisory requests. When those services are slow, a scan can hit the limit.
+- Sexton 0.1.1 gives each registry, advisory and GitHub request a time limit: 15 seconds to answer, and 10 seconds at most without data. It tries a failed read again, up to three times. A scan still has 300 seconds in all. Sexton reads no GitHub token.
 - A scan can lose single signals on a poor connection. Vigil then waits for a full read of that package before it judges it.
 - Replays need `python3` on the PATH of the Kiro Crew gateway.
 
@@ -70,7 +70,7 @@ The app starts disabled. Kiro Crew refuses to enable it until you trust this one
 
 ## Sexton
 
-Vigil runs the published Sexton command, `npx --yes sexton@0.1.0` by default. The command is a setting, so you can point it at another install or at an absolute path. Vigil carries no copy of Sexton's engine.
+Vigil runs the published Sexton command, `npx --yes sexton@0.1.1` by default. The command is a setting, so you can point it at another install or at an absolute path. An update of Vigil keeps a command you already saved. Change it in Settings to move to 0.1.1. Vigil carries no copy of Sexton's engine.
 
 ## Next release
 

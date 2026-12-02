@@ -28,6 +28,6 @@ inclusion: always
 - Backend (only if the design needs it): one dependency-free Node file, no `package.json`.
 - Tests: Vitest for the UI, `unittest` for Python, property tests with fast-check (UI) and a seeded random generator written by hand (Python). 100 runs by default, 1000 for the invariants named in design.md.
 - Pin every dependency to an exact version. No ranges. No new runtime dependency without a one-line reason in the pull request.
-- Sexton: the `sexton` and `sexton-mcp` packages on npm. Version 0.1.0 of both is published (confirmed against the registry on 28 Nov 2026), and `npx --yes sexton@0.1.0` is the normal command. The command stays configurable. The app reports an unavailable Sexton as a night-log entry.
+- Sexton: the `sexton` and `sexton-mcp` packages on npm. Version 0.1.1 of both is published (confirmed against the registry on 1 Dec 2026), and `npx --yes sexton@0.1.1` is the normal command. 0.1.1 gives each request a time limit and retries reads. The command stays configurable. The app reports an unavailable Sexton as a night-log entry.
 - No network calls in tests. Upstream answers are recorded fixtures.
 - ESM only for JavaScript. No `require`.

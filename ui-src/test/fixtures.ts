@@ -10,7 +10,7 @@ export function seedJson<T = unknown>(name: string): T {
   return JSON.parse(fs.readFileSync(path.join(SEED, name), "utf8")) as T;
 }
 
-export const CONFIG = { demoMode: true, repositories: [], workspaceTarget: false, workspaceFolders: [], sexton: { command: "npx --yes sexton@0.1.0" }, timezone: "UTC", hour: 6 };
+export const CONFIG = { demoMode: true, repositories: [], workspaceTarget: false, workspaceFolders: [], sexton: { command: "npx --yes sexton@0.1.1" }, timezone: "UTC", hour: 6 };
 
 // The state document the Writer serves in Demo mode, built from the real seed files.
 export function demoState(): StateDoc {

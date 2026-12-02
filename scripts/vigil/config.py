@@ -4,7 +4,7 @@ import os
 
 MAX_REPOSITORIES = 20
 MAX_PACKAGES = 100
-DEFAULT_COMMAND = "npx --yes sexton@0.1.0"
+DEFAULT_COMMAND = "npx --yes sexton@0.1.1"
 
 
 def system_timezone():

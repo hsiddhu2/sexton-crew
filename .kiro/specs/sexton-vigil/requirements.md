@@ -71,7 +71,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 #### Acceptance Criteria
 
 1. THE configuration SHALL hold: the list of Repository targets (GitHub URLs), whether the Workspace target is on, the Sexton command and its version, the time zone, the local hour a Round is due, and Demo mode.
-2. THE Sexton command SHALL default to `npx --yes sexton@0.1.0` and SHALL be changeable to an absolute path of a `sexton` file. The Sexton MCP server SHALL not be declared in `app.json` (Requirement 8.6).
+2. THE Sexton command SHALL default to `npx --yes sexton@0.1.1` and SHALL be changeable to an absolute path of a `sexton` file. The Sexton MCP server SHALL not be declared in `app.json` (Requirement 8.6).
 3. WHEN a Repository target is not a GitHub repository URL, THE app SHALL refuse it and SHALL say why in one line.
 4. THE configuration SHALL cap Repository targets at 20 and Workspace packages at 100 per Round and SHALL say in the Night log when a cap was hit.
 5. THE configuration SHALL hold no token, password or secret. A GitHub credential, if one is ever used, belongs to the owner's own sign-in (Requirement 15).
@@ -155,7 +155,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 3. THE Judge SHALL read the Material changes and their evidence from the Evidence folder, and SHALL give each one a Verdict of alarm, watch or ignore, and one reason that names the signal and quotes its source URL and fetch time.
 4. THE Judge SHALL have file read and file write tools and no shell tool, and SHALL NOT be able to write the Evidence, Snapshot or config folders (Requirement 18).
 5. THE Judge SHALL write its Brief as one file in the Round's Staging folder in the fixed format of design.md, and THE Writer SHALL store it only after it checks the format and checks every entry's proof against the evidence.
-6. THE app SHALL NOT declare `sexton-mcp` in `app.json` in Tier 1. Version 0.1.0 of `sexton-mcp` is on the npm registry, and a later tier MAY let the Judge use it for follow-up questions after approval.
+6. THE app SHALL NOT declare `sexton-mcp` in `app.json` in Tier 1. Version 0.1.1 of `sexton-mcp` is on the npm registry, and a later tier MAY let the Judge use it for follow-up questions after approval.
 7. IF the Judge run fails or returns a Brief the app cannot read, THEN THE app SHALL show the Material changes with the Verdict "not judged" and SHALL say why in the Night log. THE app SHALL NOT invent a Verdict.
 8. THE app SHALL never lower a Verdict by itself. A Verdict "ignore" SHALL still be shown, collapsed, with its reason.
 9. THE Judge's reasons and summary SHALL say what each Verdict rests on (the signal, what it shows, its source and its time). THE Judge's prompt SHALL tell it never to mention its own instructions.

@@ -772,7 +772,7 @@ export function defaultConfig(timezone) {
     repositories: [],
     workspaceTarget: false,
     workspaceFolders: [],
-    sexton: { command: "npx --yes sexton@0.1.0" },
+    sexton: { command: "npx --yes sexton@0.1.1" },
     timezone: timezone || "UTC",
     hour: 6,
   };

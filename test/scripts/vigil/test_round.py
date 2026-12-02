@@ -544,14 +544,14 @@ class NoModelCall(Setup):
         for run in range(gen.RUNS):
             self.setUp()
             self.write_servers(r)
-            command = r.choice(["sexton", "npx --yes sexton@0.1.0"])
+            command = r.choice(["sexton", "npx --yes sexton@0.1.1"])
             set_config(self.data, repositories=[REPO] if r.random() < 0.7 else [], workspaceTarget=True, sexton={"command": command})
             for night in (NIGHT1, NIGHT2):
                 for name in ("alpha", "beta"):
                     self.sexton.overrides[name] = {"state": r.choice(snap.STATES)}
                 self.run_at(night)
             for call in self.sexton.calls:
-                is_sexton = call[0] == "sexton" or call[:3] == ["npx", "--yes", "sexton@0.1.0"]
+                is_sexton = call[0] == "sexton" or call[:3] == ["npx", "--yes", "sexton@0.1.1"]
                 self.assertTrue(is_sexton or call[:2] == ["npm", "view"], call)
                 if is_sexton:
                     self.assertIn("scan", call)

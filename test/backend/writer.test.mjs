@@ -363,5 +363,5 @@ test("a token pasted into the Sexton command is refused", () => {
   for (const command of ["npx sexton --token abc", "sexton scan x TOKEN=abc", "curl -H 'Authorization: Bearer abc'"]) {
     assert.equal(validateConfig({ sexton: { command } }, defaultConfig("UTC")).ok, false, command);
   }
-  assert.equal(validateConfig({ sexton: { command: "npx --yes sexton@0.1.0" } }, defaultConfig("UTC")).ok, true);
+  assert.equal(validateConfig({ sexton: { command: "npx --yes sexton@0.1.1" } }, defaultConfig("UTC")).ok, true);
 });

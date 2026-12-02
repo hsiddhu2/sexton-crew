@@ -180,6 +180,6 @@ test("a first install opens in Demo mode", async () => {
   const { ctx } = demoCtx();
   const config = JSON.parse((await handle(ctx, { method: "GET", url: "/api/config", headers: local })).body);
   assert.equal(config.demoMode, true);
-  assert.equal(config.sexton.command, "npx --yes sexton@0.1.0");
+  assert.equal(config.sexton.command, "npx --yes sexton@0.1.1");
   assert.equal(config.hour, 6);
 });
