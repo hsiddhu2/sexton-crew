@@ -14,7 +14,7 @@ export function FirstLook({ parts, timeZone }: { readonly parts: readonly FirstL
             First look at <OutsideText value={part.label} max={120} />
           </h3>
           {part.status !== "ok" ? (
-            <p>Could not be read on its first night: {bareReason(part.reason)}. Nothing is known about it yet.</p>
+            <p>Could not be read on its first night: <OutsideText value={bareReason(part.reason)} max={500} />. Nothing is known about it yet.</p>
           ) : (
             <>
               <p className="sv-meta">

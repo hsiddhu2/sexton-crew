@@ -93,7 +93,7 @@ function BriefBody({ brief, timeZone }: { readonly brief: Brief; readonly timeZo
         Night {brief.night}{brief.roundId ? `, round ${brief.roundId.slice(11)}` : ""}. Round finished {formatTime(brief.finishedAt, timeZone)}, {brief.roundStatus ?? "status unknown"}. Written by {brief.writtenBy === "judge" ? "the Judge" : brief.writtenBy === "writer" ? "the Writer, because the Judge gave no usable answer" : "the nightly job, with no model"}.
       </p>
       <p className="sv-summary">
-        <OutsideText value={brief.summary} max={3000} />
+        <OutsideText value={brief.summary} max={500} />
       </p>
       {brief.firstLook && brief.firstLook.length ? <FirstLook parts={brief.firstLook} timeZone={timeZone} /> : null}
       {brief.unreadable && brief.unreadable.length ? (

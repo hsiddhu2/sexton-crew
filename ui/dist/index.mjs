@@ -691,7 +691,10 @@ function FirstLook({ parts, timeZone }) {
 			})]
 		}), part.status !== "ok" ? /* @__PURE__ */ jsxs("p", { children: [
 			"Could not be read on its first night: ",
-			bareReason(part.reason),
+			/* @__PURE__ */ jsx(OutsideText, {
+				value: bareReason(part.reason),
+				max: 500
+			}),
 			". Nothing is known about it yet."
 		] }) : /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsxs("p", {
 			className: "sv-meta",
@@ -854,7 +857,7 @@ function BriefBody({ brief, timeZone }) {
 			className: "sv-summary",
 			children: /* @__PURE__ */ jsx(OutsideText, {
 				value: brief.summary,
-				max: 3e3
+				max: 500
 			})
 		}),
 		brief.firstLook && brief.firstLook.length ? /* @__PURE__ */ jsx(FirstLook, {
@@ -1090,7 +1093,10 @@ function ChangesSection({ doc, targets, demo, firstNight, olderShown, timeZone =
 							value: label(c.target, c.targetLabel),
 							max: 200
 						}) }),
-						/* @__PURE__ */ jsx("td", { children: c.kind === "target-unavailable" ? `${label(c.target, c.targetLabel)} could not be read tonight` : kindText(c.kind) }),
+						/* @__PURE__ */ jsx("td", { children: c.kind === "target-unavailable" ? /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsx(OutsideText, {
+							value: label(c.target, c.targetLabel),
+							max: 500
+						}), " could not be read tonight"] }) : kindText(c.kind) }),
 						/* @__PURE__ */ jsx("td", {
 							className: "sv-mono",
 							children: c.kind === "target-unavailable" || c.kind === "not-comparable" ? "" : /* @__PURE__ */ jsx(OutsideText, {
@@ -1773,7 +1779,10 @@ function GravesSection({ targets, changes, demo, timeZone, olderShown = false })
 						setSelected(null);
 					},
 					children: [
-						t.kind === "workspace" ? "Workspace" : t.label,
+						t.kind === "workspace" ? "Workspace" : /* @__PURE__ */ jsx(OutsideText, {
+							value: t.label,
+							max: 500
+						}),
 						" ",
 						/* @__PURE__ */ jsx("span", {
 							className: "sv-count",
@@ -1788,9 +1797,15 @@ function GravesSection({ targets, changes, demo, timeZone, olderShown = false })
 				children: target.status !== "ok" ? /* @__PURE__ */ jsxs("div", {
 					className: "sv-empty",
 					children: [/* @__PURE__ */ jsxs("p", { children: [
-						target.kind === "workspace" ? "The Workspace" : target.label,
+						target.kind === "workspace" ? "The Workspace" : /* @__PURE__ */ jsx(OutsideText, {
+							value: target.label,
+							max: 500
+						}),
 						" could not be read in the last round. It is shown as unavailable, not as fine. Reason: ",
-						bareReason(target.reason),
+						/* @__PURE__ */ jsx(OutsideText, {
+							value: bareReason(target.reason),
+							max: 500
+						}),
 						"."
 					] }), /* @__PURE__ */ jsx("p", { children: unreadableAdvice(target.reasonKind) })]
 				}) : /* @__PURE__ */ jsxs(Fragment, { children: [
@@ -1923,7 +1938,7 @@ function CheckedBrief({ brief, run, timeZone, note }) {
 		}),
 		/* @__PURE__ */ jsx("p", { children: /* @__PURE__ */ jsx(OutsideText, {
 			value: brief.summary,
-			max: 2e3
+			max: 500
 		}) }),
 		entries.map((e) => /* @__PURE__ */ jsx(BriefEntryCard, {
 			entry: {
@@ -2724,7 +2739,10 @@ function VigilPage({ api, now = () => /* @__PURE__ */ new Date() }) {
 						" It was tried ",
 						closedNight.attempt ?? 3,
 						" times on different hours. ",
-						closedNight.unreadable?.length ? `${closedNight.unreadable.join(", ")} could not be read.` : "",
+						closedNight.unreadable?.length ? /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsx(OutsideText, {
+							value: closedNight.unreadable.join(", "),
+							max: 500
+						}), " could not be read."] }) : "",
 						" No more tries are made tonight, and the next night starts fresh. You can still run the rounds now."
 					] }), /* @__PURE__ */ jsx("button", {
 						type: "button",

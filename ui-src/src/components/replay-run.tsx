@@ -49,7 +49,7 @@ function CheckedBrief({ brief, run, timeZone, note }: { readonly brief: Brief & 
     <div>
       <p className="sv-meta">{note}</p>
       <p>
-        <OutsideText value={brief.summary} max={2000} />
+        <OutsideText value={brief.summary} max={500} />
       </p>
       {entries.map((e) => (
         <BriefEntryCard key={e.changeId} entry={{ ...e, target: run.before.targets[0]?.label ?? e.target }} timeZone={timeZone} />

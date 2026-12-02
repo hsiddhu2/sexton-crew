@@ -327,6 +327,20 @@ describe("the page out of Demo mode", () => {
     expect(await screen.findByText(/The newest round, 2026-11-28-2, sent no change on a package to the Judge\. So the false Brief lies about round 2026-11-28-1, the newest round that did\./)).toBeTruthy();
   });
 
+  it("cuts every outside string at 500 characters with a visible mark, on the screens of a night that could not be read", async () => {
+    const long = (c: string) => c.repeat(600);
+    const target = { id: "repo-long", kind: "repository", label: long("l"), status: "unavailable", reason: long("r"), reasonKind: "scan", packages: [] };
+    const whole = { id: "w".repeat(64), target: target.id, targetLabel: long("t"), package: "*", kind: "target-unavailable", from: "ok", to: "unavailable", signals: [] };
+    const history = [{ id: "2026-11-28-3", night: "2026-11-28", trigger: "retry", status: "partial", attempt: 3, closed: true, unreadable: [long("u")], brief: { kind: "first-look", verdicts: {} } }];
+    const brief = { night: "2026-11-28", roundId: "2026-11-28-3", kind: "first-look", writtenBy: "template", entries: [], summary: long("s"), firstLook: [{ target: target.id, label: "x/y", status: "unavailable", reason: long("f"), counts: {}, packages: [] }] };
+    await renderWith(live({ targets: [target] as unknown as StateDoc["targets"], brief: brief as unknown as StateDoc["brief"], changes: { changes: [whole], material: [], unreadable: [whole.id] } as unknown as StateDoc["changes"], history: history as unknown as StateDoc["history"] }));
+    const text = document.body.textContent ?? "";
+    for (const c of ["l", "r", "t", "u", "s", "f"]) {
+      expect(text, c).toContain(c.repeat(500) + " [cut]");
+      expect(text, c).not.toContain(c.repeat(501));
+    }
+  });
+
   it("names a repository that could not be read and says what the owner can do", async () => {
     const target = { id: "repo-hsiddhu2-sexton-demo", kind: "repository", label: "hsiddhu2/sexton-demo", status: "unavailable", reason: "the scan did not finish in 300 seconds", reasonKind: "timeout", packages: [] };
     await renderWith(live({ targets: [target] as unknown as StateDoc["targets"] }));

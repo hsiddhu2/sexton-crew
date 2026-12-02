@@ -48,7 +48,13 @@ export function ChangesSection({ doc, targets, demo, firstNight, olderShown, tim
                   <td>
                     <OutsideText value={label(c.target, c.targetLabel)} max={200} />
                   </td>
-                  <td>{c.kind === "target-unavailable" ? `${label(c.target, c.targetLabel)} could not be read tonight` : kindText(c.kind)}</td>
+                  <td>{c.kind === "target-unavailable" ? (
+                      <>
+                        <OutsideText value={label(c.target, c.targetLabel)} max={500} /> could not be read tonight
+                      </>
+                    ) : (
+                      kindText(c.kind)
+                    )}</td>
                   <td className="sv-mono">{c.kind === "target-unavailable" || c.kind === "not-comparable" ? "" : <OutsideText value={c.from ?? "none"} max={80} />}</td>
                   <td className="sv-mono">{c.kind === "target-unavailable" || c.kind === "not-comparable" ? "" : <OutsideText value={c.to ?? "none"} max={80} />}</td>
                   <td>{c.state ? <StateChip state={c.state} /> : null}</td>

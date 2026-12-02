@@ -15,6 +15,7 @@ import { GravesSection } from "./graves-section";
 import { Icon } from "./icon";
 import { NightLogSection } from "./night-log-section";
 import { ReplaysSection } from "./replays-section";
+import { OutsideText } from "./outside-text";
 import { SettingsSection } from "./settings-section";
 import { TargetNames } from "./target-names";
 
@@ -186,7 +187,13 @@ export function VigilPage({ api, now = () => new Date() }: { readonly api: Api; 
       {closedNight ? (
         <div className="sv-banner sv-banner-warn" role="status">
           <p>
-            <strong>Night {closedNight.night} could not be read.</strong> It was tried {closedNight.attempt ?? 3} times on different hours. {closedNight.unreadable?.length ? `${closedNight.unreadable.join(", ")} could not be read.` : ""} No more tries are made tonight, and the next night starts fresh. You can still run the rounds now.
+            <strong>Night {closedNight.night} could not be read.</strong> It was tried {closedNight.attempt ?? 3} times on different hours. {closedNight.unreadable?.length ? (
+              <>
+                <OutsideText value={closedNight.unreadable.join(", ")} max={500} /> could not be read.
+              </>
+            ) : (
+              ""
+            )} No more tries are made tonight, and the next night starts fresh. You can still run the rounds now.
           </p>
           <button type="button" className="sv-btn sv-btn-small" onClick={pressRun} disabled={run.disabled}>
             {run.label}

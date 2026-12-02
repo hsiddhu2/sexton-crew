@@ -5,6 +5,7 @@ import { Grave } from "./grave";
 import { PackageDrawer } from "./package-drawer";
 import { WorkspacePanel } from "./workspace-panel";
 import { DemoTag } from "./demo-tag";
+import { OutsideText } from "./outside-text";
 import { bareReason, unreadableAdvice } from "../logic/unreadable";
 
 // The graves of each Target, one tab per Target. Requirement 10.3.
@@ -54,7 +55,7 @@ export function GravesSection({ targets, changes, demo, timeZone, olderShown = f
                   setSelected(null);
                 }}
               >
-                {t.kind === "workspace" ? "Workspace" : t.label} <span className="sv-count">{t.status === "ok" ? t.packages.length : "unavailable"}</span>
+                {t.kind === "workspace" ? "Workspace" : <OutsideText value={t.label} max={500} />} <span className="sv-count">{t.status === "ok" ? t.packages.length : "unavailable"}</span>
               </button>
             ))}
           </div>
@@ -62,7 +63,7 @@ export function GravesSection({ targets, changes, demo, timeZone, olderShown = f
             {target.status !== "ok" ? (
               <div className="sv-empty">
                 <p>
-                  {target.kind === "workspace" ? "The Workspace" : target.label} could not be read in the last round. It is shown as unavailable, not as fine. Reason: {bareReason(target.reason)}.
+                  {target.kind === "workspace" ? "The Workspace" : <OutsideText value={target.label} max={500} />} could not be read in the last round. It is shown as unavailable, not as fine. Reason: <OutsideText value={bareReason(target.reason)} max={500} />.
                 </p>
                 <p>{unreadableAdvice(target.reasonKind)}</p>
               </div>
