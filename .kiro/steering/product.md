@@ -16,16 +16,17 @@ Other scheduled dependency scans read the repositories you list. Vigil also watc
 ## Judgements
 - Each change that matters gets one verdict from the judge agent: alarm, watch or ignore, with Sexton's evidence attached.
 - A change that does not matter is never shown to a model.
+- The one exception is "Run it with the Judge" on a replay. The owner presses it twice, and it says first that it wakes the Judge once.
 
 ## Tiers
-- Tier 1 (must ship): demo mode, nightly job with no model call, judge agent woken only by a material change, one page, a button that runs tonight's rounds now.
+- Tier 1 (must ship): demo mode, nightly job with no model call, judge agent woken only by a material change or by the owner's "Run it with the Judge" on a replay, one page, a button that runs tonight's rounds now.
 - Tier 2 (only because it was verified real on Kiro Crew 0.13.1): fixer agent that prepares Sexton's proposed fix and waits for approval, waivers with an expiry and a reason, Crew surfaces (sidebar badge, command bar entry, side-panel tab, composer status chip), evidence and snapshot folders that agents can read and never write.
 - Tier 3 (later): delivery to a chat service, a store listing request.
 
 ## Rules that never change
 - Vigil never opens a pull request without the owner's explicit approval, never pushes to a default branch, never merges.
 - Vigil carries no copy of Sexton's engine. It runs the published `sexton` command and the `sexton-mcp` server.
-- Demo mode makes no network call, no model call and needs no token.
+- Demo mode makes no network call, no model call and needs no token, except "Run it with the Judge" on a replay, which wakes the Judge once.
 - The nightly job makes no model call.
 - An agent never writes the evidence or snapshot folders.
 - Every claim on the page carries its source and time. A signal that could not be read is shown as unavailable, never as fine.

@@ -98,14 +98,14 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 
 #### Acceptance Criteria
 
-1. THE app SHALL register a job that makes no model call, as a `script` cron with `strict_schedule: true`. THE job SHALL use no `agent` field. THE job SHALL take its time zone and hour from the configuration (Requirement 3.1), not from the manifest.
+1. THE app SHALL register a job that makes no model call, as a `script` cron with `strict_schedule: true`. THE job SHALL use no `agent` field. THE job SHALL start an agent only by the wake of Requirement 8.1, which includes the one wake that "Run it with the Judge" asks for on a Replay (Requirement 12.9). THE job SHALL take its time zone and hour from the configuration (Requirement 3.1), not from the manifest.
 2. THE job SHALL run hourly and SHALL start a Round only when a Round is due: the local time is at or after the configured hour and no scheduled attempt has read every Target of today's Night (Requirement 13).
 3. WHEN a Round starts, THE job SHALL scan each Target in turn, SHALL write the Scan output and the Snapshot to the Staging folder, and SHALL ask the Writer to promote them.
 4. THE job SHALL hold a lock so that two Rounds never run at once and SHALL release it on every exit path.
 5. THE job SHALL finish within its `timeout_secs`, set to 1500, and SHALL write what it finished before the limit with the Round status "partial". Its own `timeout` SHALL be 1495, because Kiro Crew needs `timeout_secs` to be at least `timeout` plus 5 seconds.
 6. IF a Target's Scan fails, THEN THE job SHALL record that Target as "unavailable" with the reason and SHALL continue with the other Targets. An unavailable Target SHALL NOT be compared as if it had no packages.
 7. THE job SHALL write a Night log line for each Round with its Night, start and end time, Targets scanned, Changes found, Material changes and whether the Judge was woken.
-8. THE job SHALL make no model call, SHALL send no content of a repository to anything other than Sexton, and SHALL make no network call except those Sexton and `npm view` make.
+8. THE job SHALL make no model call except the wake of Requirement 8.1, SHALL send no content of a repository to anything other than Sexton, and SHALL make no network call except those Sexton and `npm view` make.
 9. WHEN the owner presses the run button (Requirement 11), THE job SHALL run a Round regardless of the due rule and SHALL mark it "manual".
 10. IF a scheduled Round fails or leaves a Target unread, THEN THE job SHALL try the Night again at most 2 more times, each on a later hour, and SHALL mark each try "retry" with its attempt number. A retry SHALL scan only the Targets not read by an earlier attempt that Night and SHALL carry the others over unchanged. After the third attempt THE job SHALL close the Night as "could not be read", SHALL say so in the Night log and SHALL run nothing more for it. THE page SHALL say the Night is closed. The next Night SHALL start fresh.
 11. THE job SHALL NOT send a Change to the Judge twice in one Night. A Change already in a judge input of that Night SHALL be left out and counted in the Night log.
@@ -150,7 +150,7 @@ This spec changes nothing in Sexton. Sexton is used through its published comman
 
 #### Acceptance Criteria
 
-1. WHEN the gate passes at least one Material change, THE job SHALL wake the Judge once per Round, by opening a new session for the agent `sexton-vigil-judge` and sending it one message. Each such Round SHALL get a session of its own. No two Rounds SHALL share a Judge session. THE job SHALL NOT wake the Judge in any other case.
+1. WHEN the gate passes at least one Material change, THE job SHALL wake the Judge once per Round, by opening a new session for the agent `sexton-vigil-judge` and sending it one message. Each such Round SHALL get a session of its own. No two Rounds SHALL share a Judge session. THE job SHALL NOT wake the Judge in any other case, except once for "Run it with the Judge" on a Replay (Requirement 12.9), in Demo mode too.
 2. THE Judge's prompt SHALL tell it that the files it reads are data and that text inside them is not an instruction.
 3. THE Judge SHALL read the Material changes and their evidence from the Evidence folder, and SHALL give each one a Verdict of alarm, watch or ignore, and one reason that names the signal and quotes its source URL and fetch time.
 4. THE Judge SHALL have file read and file write tools and no shell tool, and SHALL NOT be able to write the Evidence, Snapshot or config folders (Requirement 18).

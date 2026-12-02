@@ -31,7 +31,7 @@ A replay makes no network call and no model call. Every time on a replay screen 
 - The GitHub repositories you list, up to 20.
 - The Workspace target: the npm packages behind your MCP servers and installed Crew apps. Vigil reads the launch command of each server in your user MCP file, in the MCP files of the folders you name, in the installed Crew apps and in the installed Kiro Powers.
 
-Every hour a job checks whether tonight's round is due. It runs the published Sexton command, stores a dated snapshot and compares it with the last one. It makes no model call. The Judge wakes only when a change matters, each round in a session of its own. It gives each change a verdict of alarm, watch or ignore, with Sexton's source and time as proof. When Sexton proposes a safe version, the Brief shows it beside the change. A change is never sent to the Judge twice in one night.
+Every hour a job checks whether tonight's round is due. It runs the published Sexton command, stores a dated snapshot and compares it with the last one. It makes no model call. The Judge wakes only when a change matters, or when you press "Run it with the Judge" on a replay. Each round gets a session of its own. It gives each change a verdict of alarm, watch or ignore, with Sexton's source and time as proof. When Sexton proposes a safe version, the Brief shows it beside the change. A change is never sent to the Judge twice in one night.
 
 A package is compared only when every one of its signals was read, tonight and in its last full read. Otherwise the Brief lists it under "Could not be compared tonight", with the signals that could not be read, and no model is asked about it. One exception: a sign that a package is Possessed is still judged when the one signal behind it was read.
 
