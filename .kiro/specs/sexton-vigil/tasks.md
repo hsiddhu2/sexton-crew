@@ -147,12 +147,12 @@ Every task names the requirements it implements and its tier. Property tests car
 - [x] 28. No Judge for what could not be read (Tier 1)
   - `gate` keeps unreadable Changes out of `material` and `keptQuiet`. The job reports them as `unreadable` items in the template Brief, the judge input and the Night log. The Writer checks the list and keeps it beside the Judge's entries. The page shows "Could not be read tonight" with the reason, the time and the advice.
   - Tests: P19 in 1000 runs. P7 now expects a partial Round with no wake and no all-clear line. A Round with a real change and an unreadable target sends only the real change. The Writer keeps a good list and drops a bad one with a note. The page shows the report and no Judge entry.
-  - _Requirements: 7.7_
+  - _Requirements: 7.1, 7.7_
 
 - [x] 29. A failed night is tried 3 times at most (Tier 1)
   - `due.due` counts tonight's attempts, waits for a later hour, and closes the night after 3. A retry scans only what was unread and carries the rest. The job leaves out any Change already sent to the Judge tonight. The Writer passes `attempt`, `closed` and the unread labels to the page, which shows a closed night.
   - Tests: P9 against an oracle, three failing hours give three attempts and then none, a retry waits for a later hour, a retry that succeeds closes the night and does not rescan what was read, no Change is sent to the Judge twice in one night by a retry or a manual Round, the state document and the page show a closed night.
-  - _Requirements: 5.2, 5.10, 5.11_
+  - _Requirements: 5.2, 5.10, 5.11, 13.2_
 
 - [x] 30. Plain names on the screens of a night that could not be read (Tier 1)
   - `targetLabel` on every Change and Brief entry, label-based Night log notes, one page helper for Target names, plain words for a whole Target that could not be read, no keep-quiet offer on it, and the fallback of "Try to fool it" to the newest Round with a change on a package.
