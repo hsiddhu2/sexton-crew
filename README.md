@@ -68,6 +68,38 @@ kirocrew app install <path to this folder>
 
 The app starts disabled. Kiro Crew refuses to enable it until you trust this one app from the dashboard. Until you do, none of its agents, jobs or servers is registered. Check the trust list in the dashboard if you want it to hold Vigil alone.
 
+## Run the tests
+
+The tests make no network call. Run them from the root of this repository.
+
+The Python tests, for the nightly job and the replays. They need Python 3.12 and nothing else.
+
+```
+python3 -m unittest discover -s test -t . -p 'test_*.py'
+```
+
+The backend tests, for the one Node file in `backend/`.
+
+```
+node --test test/backend/*.test.mjs
+```
+
+The page tests and the page build. Install the page's dependencies once.
+
+```
+cd ui-src
+npm install
+npm test
+npm run build
+```
+
+On 1 Dec 2026 they gave these counts:
+
+- Python tests: 171 run, all passed.
+- Backend tests: 78 run, all passed.
+- Page tests: 49 in 5 files, all passed.
+- Page build: one file, `ui/dist/index.mjs`, 98.86 kB. The build gives the same file that is committed.
+
 ## Sexton
 
 Sexton is the main project: https://github.com/hsiddhu2/sexton. Vigil is the scheduled re-scan agent of Sexton release 0.1.
