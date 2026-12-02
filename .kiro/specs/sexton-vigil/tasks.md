@@ -207,7 +207,7 @@ Every task names the requirements it implements and its tier. Property tests car
 
 - The app was updated in place from a fresh checkout of the newest commit, installed as a local folder. Kiro Crew 0.13.1 refuses to install an app that is already installed, so `kirocrew app update` read the same folder. Its data stayed. The installed files matched the commit, with the same page bundle hash.
 - The quiet spell left on `lodash` read "Kept quiet by you until 6 December 2026" and ended at once from "Stop keeping it quiet". The quiet list on disk was empty after it. This proves the JSON content type fix on the real dashboard.
-- One entry was added to the owner's user MCP file, with the owner's approval: a server named `sexton` started with `npx -y sexton-mcp@0.1.0`. A backup was taken first. Every earlier entry stayed the same.
+- One entry was added to the user MCP file, after approval: a server named `sexton` started with `npx -y sexton-mcp@0.1.0`. A backup was taken first. Every earlier entry stayed the same.
 - Round 5, 17:24 to 17:32, from the run button: the Workspace target listed two npm packages, `lodash` 4.17.21 from the throwaway folder and `sexton-mcp` 0.1.0, Alive, started by the server `sexton` in the user MCP file. It listed 14 servers as "not an npm package", among them the nine other servers of the user MCP file. The repository scan hit the 300-second limit again. Only that target was shown as unavailable, and the Round ended as partial with the Workspace scanned. This proves design F27 on a real gateway.
 - The gate sent two changes: the new package `sexton-mcp` and the unreadable repository. The Judge was woken at 17:32:24. Its Brief gave `sexton-mcp` a watch on the `provenance` signal and left the unreadable repository not judged. Every proof matched.
 - "Send a false Brief to the checks" on Round 5 was refused. Each false entry was shown as a claim in words, followed by the failed checks in plain words.
@@ -238,7 +238,7 @@ Every task names the requirements it implements and its tier. Property tests car
 ### Install from the git address (30 Nov 2026)
 
 - The repository was published at https://github.com/hsiddhu2/sexton-crew. The app installed from a local folder was uninstalled first, and its data folder was moved off the machine's app folder, so the install started with no data.
-- `kirocrew app install https://github.com/hsiddhu2/sexton-crew`, the README command, cloned the repository with the owner's git credentials at the newest commit and installed Sexton Vigil 0.1.0, disabled. Kiro Crew records the clone as the app's source and names it a local install.
+- `kirocrew app install https://github.com/hsiddhu2/sexton-crew`, the README command, cloned the repository with the git sign-in on the machine at the newest commit and installed Sexton Vigil 0.1.0, disabled. Kiro Crew records the clone as the app's source and names it a local install.
 - Enable in the dashboard asked to trust this one app. After the trust the app was enabled and appeared in the sidebar.
 - The page opened in Demo mode with the seeded Brief. Its only calls were to the Writer through the gateway on localhost: `state`, `fool`, `replay/keyv/run` and `replay/axios/run`. No request left the machine. The Writer's only socket was its loopback listener.
 - "Replay this night" worked for keyv (two changes sent, two alarms on `newInstallScript`) and for axios (one alarm on `recordedHistory`, and what npm did after). No model was called. "Run it with the Judge" was not pressed.
