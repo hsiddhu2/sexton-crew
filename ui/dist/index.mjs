@@ -1870,6 +1870,7 @@ var REPLAY_LABEL = "Recorded registry history. Reconstructed from public reports
 var JUDGE_WARNING = "This wakes the Judge once. It is a model call and uses credits. Nothing else is started.";
 var STORED_NOTE = "A stored Brief, written in advance in the Judge's format. The Judge did not write it. The Writer checked it with the same checks as a real Brief.";
 var POLL_MS = 5e3;
+var POLL_GAVE_UP = `The Writer did not answer 5 times in a row, so the page stopped asking where the Judge is.`;
 function Side({ title, snap, timeZone }) {
 	const p = snap.targets[0]?.packages[0];
 	if (!p) return null;
@@ -1945,20 +1946,25 @@ function ReplayRunView({ run: first, api, onClose }) {
 	const [run, setRun] = useState(first);
 	const [confirming, setConfirming] = useState(false);
 	const [problem, setProblem] = useState(null);
+	const [misses, setMisses] = useState(0);
 	const material = new Set(run.material);
 	const waiting = run.judge.state === "asked" || run.judge.state === "reading";
 	useEffect(() => {
-		if (!waiting) return;
+		if (!waiting || misses >= 5) return;
 		const timer = setTimeout(async () => {
 			try {
 				setRun(await api.replayRun(run.slug, run.runId));
-			} catch {}
+				setMisses(0);
+			} catch {
+				setMisses((m) => m + 1);
+			}
 		}, POLL_MS);
 		return () => clearTimeout(timer);
 	}, [
 		api,
 		run,
-		waiting
+		waiting,
+		misses
 	]);
 	async function askJudge() {
 		setProblem(null);
@@ -2130,6 +2136,18 @@ function ReplayRunView({ run: first, api, onClose }) {
 			waiting ? /* @__PURE__ */ jsx("p", {
 				role: "status",
 				children: run.judge.state === "asked" ? "The Judge was asked. The rounds job wakes it." : `The Judge is reading, since ${formatTime(run.judge.wokenAt, timeZone)}.`
+			}) : null,
+			waiting && misses >= 5 ? /* @__PURE__ */ jsxs("div", {
+				role: "alert",
+				children: [/* @__PURE__ */ jsx("p", {
+					className: "sv-level-error",
+					children: POLL_GAVE_UP
+				}), /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: "sv-btn sv-btn-small",
+					onClick: () => setMisses(0),
+					children: "Ask the Writer again"
+				})]
 			}) : null,
 			run.judge.state === "failed" ? /* @__PURE__ */ jsx("p", {
 				className: "sv-level-error",

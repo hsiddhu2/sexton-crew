@@ -12,6 +12,9 @@ export const REPLAY_LABEL = "Recorded registry history. Reconstructed from publi
 export const JUDGE_WARNING = "This wakes the Judge once. It is a model call and uses credits. Nothing else is started.";
 export const STORED_NOTE = "A stored Brief, written in advance in the Judge's format. The Judge did not write it. The Writer checked it with the same checks as a real Brief.";
 export const POLL_MS = 5000;
+// After this many failed polls in a row the page stops asking and says so.
+export const POLL_LIMIT = 5;
+export const POLL_GAVE_UP = `The Writer did not answer ${POLL_LIMIT} times in a row, so the page stopped asking where the Judge is.`;
 // Recorded history is told in UTC on every replay screen, whatever the owner's zone.
 export const REPLAY_ZONE = "UTC";
 
@@ -71,20 +74,23 @@ export function ReplayRunView({ run: first, api, onClose }: { readonly run: Repl
   const [run, setRun] = useState<ReplayRun>(first);
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [misses, setMisses] = useState(0);
   const material = new Set(run.material);
   const waiting = run.judge.state === "asked" || run.judge.state === "reading";
 
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || misses >= POLL_LIMIT) return;
     const timer = setTimeout(async () => {
       try {
         setRun(await api.replayRun(run.slug, run.runId));
+        setMisses(0);
       } catch {
-        // Try again on the next turn of the timer.
+        // A failed poll counts as a miss, and the changed count arms the timer again.
+        setMisses((m) => m + 1);
       }
     }, POLL_MS);
     return () => clearTimeout(timer);
-  }, [api, run, waiting]);
+  }, [api, run, waiting, misses]);
 
   async function askJudge() {
     setProblem(null);
@@ -181,6 +187,14 @@ export function ReplayRunView({ run: first, api, onClose }: { readonly run: Repl
       ) : null}
       {waiting ? (
         <p role="status">{run.judge.state === "asked" ? "The Judge was asked. The rounds job wakes it." : `The Judge is reading, since ${formatTime(run.judge.wokenAt, timeZone)}.`}</p>
+      ) : null}
+      {waiting && misses >= POLL_LIMIT ? (
+        <div role="alert">
+          <p className="sv-level-error">{POLL_GAVE_UP}</p>
+          <button type="button" className="sv-btn sv-btn-small" onClick={() => setMisses(0)}>
+            Ask the Writer again
+          </button>
+        </div>
       ) : null}
       {run.judge.state === "failed" ? <p className="sv-level-error">The Judge could not be started.</p> : null}
       {run.judge.brief ? <CheckedBrief brief={run.judge.brief} run={run} timeZone={timeZone} note={run.judge.state === "judged" ? "Written by the Judge. The Writer checked it with the same checks as a real Brief." : "The Judge gave no Brief that passed the checks."} /> : null}

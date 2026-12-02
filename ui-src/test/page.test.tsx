@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createApi } from "../src/api";
 import { VigilPage } from "../src/components/vigil-page";
+import { POLL_GAVE_UP, POLL_LIMIT, POLL_MS, ReplayRunView } from "../src/components/replay-run";
 import { demoState, fakeTransport, seedJson, CONFIG } from "./fixtures";
 import type { ReplayRun, StateDoc } from "../src/types";
 import replayRun from "./replay-run-keyv.json";
@@ -170,6 +171,34 @@ describe("the page in Demo mode (Requirements 2, 10.2)", () => {
     expect(await within(view).findByText("The Judge was asked. The rounds job wakes it.")).toBeTruthy();
     expect(calls.filter((c) => c.path.endsWith("/judge"))).toHaveLength(1);
     for (const c of calls) expect(c.path.startsWith("/apps/sexton-vigil/api/")).toBe(true);
+  });
+});
+
+describe("waiting for the Judge on a replay", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("asks again after a failed poll, stops after the limit with a plain message, and can be asked again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const run = seedRun();
+    const reading = { ...run, judge: { state: "reading", askedAt: "2026-11-29T07:01:00Z", wokenAt: "2026-11-29T07:02:00Z" } } as unknown as ReplayRun;
+    const { transport, calls } = fakeTransport({ [`GET /apps/sexton-vigil/api/replay/keyv/run/${run.runId}`]: () => new Response("{}", { status: 503 }) });
+    render(<ReplayRunView run={reading} api={createApi(transport)} onClose={() => undefined} />);
+    const polls = () => calls.filter((c) => c.method === "GET").length;
+    for (let i = 1; i <= POLL_LIMIT + 2; i += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(POLL_MS);
+      });
+      expect(polls()).toBe(Math.min(i, POLL_LIMIT));
+    }
+    expect(screen.getByText(POLL_GAVE_UP)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Ask the Writer again" }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_MS);
+    });
+    expect(polls()).toBe(POLL_LIMIT + 1);
+    expect(screen.queryByText(POLL_GAVE_UP)).toBeNull();
   });
 });
 
