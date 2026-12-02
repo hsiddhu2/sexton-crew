@@ -164,6 +164,10 @@ Every task names the requirements it implements and its tier. Property tests car
   - Tests: the three real scans, trimmed to two packages, give material changes with the raw diff and none with the rule, in every order. P20 in two forms. A real worsening on a full read is still sent. A Possessed flag on its own readable signal is sent, and is not when that signal is unread. The replays take the old path. Four unread nights on a fake clock give one line per package and no wake. The Writer keeps a good list. The page lists each package once.
   - _Requirements: 7.8_
 
+- [x] 32. A record of the review of the later tasks
+  - Write `review-record.md` in this folder. It names each diff group, the number of defects and notes the review agent gave, and the date, and says that no code was changed in the review.
+  - _Requirements: none. It records a review and changes no behaviour._
+
 ## Proof on Kiro Crew 0.13.1
 
 ### First runs (28 Nov 2026)
