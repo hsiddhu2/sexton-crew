@@ -87,7 +87,7 @@ Every task names the requirements it implements and its tier. Property tests car
   - On a real gateway: an agent write and a script write into each protected folder are refused. The Writer's promotion succeeds. Record the steps.
   - _Requirements: 18.1 to 18.6_
 
-- [ ] 17. Release checks (Tier 1)
+- [x] 17. Release checks (Tier 1)
   - Clean-install test from a git address on a machine with no previous data: install, trust, enable, Demo mode opens, no network call (observed with a network monitor), turn Demo mode off, add one repository, press the button.
   - README states the gateway must be running and names `kirocrew service install` without running it.
   - _Requirements: 1.1 to 1.6, 2.2, 13.5_
@@ -244,6 +244,17 @@ Every task names the requirements it implements and its tier. Property tests car
 - "Replay this night" worked for keyv (two changes sent, two alarms on `newInstallScript`) and for axios (one alarm on `recordedHistory`, and what npm did after). No model was called. "Run it with the Judge" was not pressed.
 - "Send a false Brief to the checks" was refused, with each false entry in plain words and "Nothing was stored."
 - Not done here: Demo mode was not turned off, so no repository was added and the run button was not pressed from this install. Task 17 stays open for that step.
+
+### Final live proof (1 and 2 Dec 2026, times in UTC)
+
+- The app's git checkout, made by the install from the git address on 30 Nov 2026, was brought to commit `1c1ad28` from https://github.com/hsiddhu2/sexton-crew. `kirocrew app update sexton-vigil` then applied it through the running gateway. The installed backend, job config, page bundle and README matched that commit. The data folder still held no real Round: no snapshot and no saved settings.
+- The Sexton command field showed `npx --yes sexton@0.1.1`, the new default. The settings were saved from the page with Demo mode off and one repository, `https://github.com/hsiddhu2/sexton-demo`, and checked on disk.
+- Round 2026-12-01-1 was asked for at 07:09 by pressing "Run tonight's rounds now" on the page. The page said the rounds were requested. Sexton 0.1.1 was fetched for the scan. The Round was complete at 07:09:15. Its Night log line read "It took 4 seconds". 10 packages were scanned with 120 signals, and no signal was lost: every signal was read, and the Brief counts 0 unread signals and 0 targets that could not be read.
+- The Brief is a First look, written by the nightly job with no model. It says the round is the first for the target, so there is nothing to compare yet, and that `hsiddhu2/sexton-demo` has 10 packages scanned and 4 already Dead: `uuid` 9.0.1, `request` 2.88.2, `left-pad` 1.3.0 and `node-sass` 7.0.3, each deprecated, with its registry source and read time. `uuid` shows "Safe version to move to: 11.1.1". The graves list `colors` as Restless and the other five as Alive.
+- No change went to the gate and the Judge was not woken. The Night log says "Judge: not woken.", the Round's staging folder stayed empty and the gateway held 0 sessions.
+- Demo mode was then turned on again from the page and checked on disk. The gateway was stopped.
+- With the install from the git address of 30 Nov 2026, every step of task 17 has now run on the same install.
+- The Judge was woken 0 times in these checks.
 
 ## Tier map
 
