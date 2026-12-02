@@ -112,12 +112,17 @@ def reach_of(package):
 
 # A replay's recorded timeline segment. Only a replay builds it. A live scan never carries it (Requirement 12.11).
 RECORDED_SIGNAL = "recordedHistory"
+# The name listed for a package whose scan returned no signal at all.
+NO_SIGNAL = "every signal"
 
 
 def unread_signals(package):
     """Names of the package's signals that could not be read. Sexton does not say which signals decided a State, so
     every signal it returned for the package counts (Requirement 7.8)."""
     signals = package.get("signals") or {}
+    if not isinstance(signals, dict) or not any(n != RECORDED_SIGNAL for n in signals):
+        # A package with no signal at all was not read. It never counts as a full read.
+        return [NO_SIGNAL]
     return sorted(n for n, v in signals.items() if n != RECORDED_SIGNAL and (not isinstance(v, dict) or v.get("available") is not True))
 
 

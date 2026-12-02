@@ -50,6 +50,8 @@ def _triage(package):
 def unread_signals(package):
     """Names of the State signals that Sexton could not read for this package."""
     signals = package.get("signals") or {}
+    if not isinstance(signals, dict) or not any(n != snap.RECORDED_SIGNAL for n in signals):
+        return [snap.NO_SIGNAL]
     return [n for n in STATE_SIGNALS if isinstance(signals.get(n), dict) and signals[n].get("available") is not True]
 
 

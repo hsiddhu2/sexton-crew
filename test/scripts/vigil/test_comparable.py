@@ -9,7 +9,7 @@ from test import ROOT
 from test.fakes import FakeSexton, WriterByHand, make_env, set_config, temp_dirs
 from test.gen import RUNS, RUNS_HIGH, gen_signals, rng
 from test.scripts.vigil.test_round import REPO, clock_at, read_log
-from vigil import diff, gate, rounds, snapshot as snap
+from vigil import brief_template, diff, gate, rounds, snapshot as snap
 
 TARGET = {"id": "repo-hsiddhu2-sexton-demo", "kind": "repository", "label": "hsiddhu2/sexton-demo", "status": "ok"}
 
@@ -108,6 +108,19 @@ class ComparableProperties(unittest.TestCase):
         dead = package("left-pad", "Dead", dict(signals, deprecated=dict(signals["deprecated"], value=True)))
         _, last = nights([[alive], [unread], [dead]])
         self.assertEqual([(c["kind"], c["from"], c["to"]) for c in last["material"]], [("state-changed", "Alive", "Dead")])
+
+    def test_a_package_with_no_signal_is_not_read_and_sends_nothing(self):
+        r = rng(8)
+        alive = package("left-pad", "Alive", readable(r))
+        for empty in ({}, None, {snap.RECORDED_SIGNAL: {"available": True}}):
+            bare = package("left-pad", "Dead", empty)
+            self.assertEqual(snap.unread_signals(bare), [snap.NO_SIGNAL])
+            self.assertEqual(brief_template.unread_signals(bare), [snap.NO_SIGNAL], "a first look counts it as not read too")
+            (worse,) = nights([[alive], [bare]])
+            self.assertEqual(worse["material"], [], empty)
+            self.assertEqual([(c["package"], c["unreadSignals"]) for c in worse["notComparable"]], [("left-pad", [snap.NO_SIGNAL])])
+            (first,) = nights([[bare], [alive]])
+            self.assertEqual(first["material"], [], "a night with no signal is never a last full read")
 
     def test_possessed_on_a_readable_signal_stays_material_when_an_unrelated_signal_could_not_be_read(self):
         r = rng(9)
