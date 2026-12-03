@@ -107,12 +107,12 @@ npm test
 npm run build
 ```
 
-On 1 Dec 2026 they gave these counts:
+On 3 Dec 2026 they gave these counts. The tasks file records this run under its proof.
 
-- Python tests: 171 run, all passed.
+- Python tests: 172 run, all passed.
 - Backend tests: 78 run, all passed.
-- Page tests: 49 in 5 files, all passed.
-- Page build: one file, `ui/dist/index.mjs`, 98.86 kB. The build gives the same file that is committed.
+- Page tests: 51 in 5 files, all passed.
+- Page build: one file, `ui/dist/index.mjs`, 100.00 kB. The build gives the same file that is committed.
 
 ## Sexton
 

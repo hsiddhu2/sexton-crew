@@ -260,6 +260,14 @@ Every task names the requirements it implements and its tier. Property tests car
 - With the install from the git address of 30 Nov 2026, every step of task 17 has now run on the same install.
 - The Judge was woken 0 times in these checks.
 
+### Test run (3 Dec 2026, 22:16 UTC)
+
+- The three suites were run once from the root of the repository, with the commands of the README section "Run the tests".
+- Python tests: 172 run, all passed.
+- Backend tests: 78 run, all passed.
+- Page tests: 51 in 5 files, all passed.
+- Page build: one file, `ui/dist/index.mjs`, 100.00 kB. The build gave the same file that is committed.
+
 ## Tier map
 
 | Tier | Requirements |
