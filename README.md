@@ -4,17 +4,31 @@ Each morning, tell me which npm dependency changed hands or behaviour overnight,
 
 ## Replay the keyv attack
 
-On 4 August 2026, keyv 6.0.0 was published with a new preinstall script. It still carried valid provenance, so provenance alone did not flag it.
+On 4 August 2026 at 09:35 UTC, keyv 6.0.0 was published with a new preinstall script. Source: the npm registry entry for keyv and the Snyk report. It still carried valid provenance from GitHub Actions, so provenance alone did not flag it. Source: the Snyk report.
 
-Press "Replay this night: keyv" on the page. Vigil builds the snapshot before the bad release and the snapshot after it from Sexton's recorded registry history. It runs them through the same diff, gate and Brief checks as a real night. The diff finds three changes. The gate sends two to the Judge: an install script appeared, and keyv went from Alive to Possessed. Both rest on the `newInstallScript` signal, recorded at 09:35 UTC.
+Press "Replay this night: keyv" on the page. Vigil builds the snapshot before the bad release and the snapshot after it from Sexton's recorded registry history. It runs them through the same diff, gate and Brief checks as a real night. The diff finds three changes. The gate sends two to the Judge: an install script appeared, and keyv went from Alive to Possessed. Both rest on the `newInstallScript` signal, recorded at 09:35 UTC. Its source is the Snyk report.
+
+The replay file lists these sources:
+
+- Snyk: inside the keyv npm compromise, https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/
+- OSV: MAL-2026-11524, https://osv.dev/vulnerability/MAL-2026-11524
+- cacheable issue 1692, https://github.com/jaredwray/cacheable/issues/1692
+- npm registry: keyv, https://registry.npmjs.org/keyv
 
 ## Replay the axios attack
 
-On 31 March 2026, axios 1.14.1 was published with no provenance. The release before it, 1.14.0, had provenance.
+On 31 March 2026, axios 1.14.1 was published with no provenance. The release before it, 1.14.0, had provenance. Source: npm docs on trusted publishers, the source of the replay's provenance signals.
 
 Press "Replay this night: axios". The before snapshot is axios 1.14.0, Alive, at 23:21 UTC on 30 March. The after snapshot is 1.14.1, Possessed, at 00:21 UTC on 31 March, for "provenance regression: 1.14.1 has no provenance, 1.14.0 had it". Both come from Sexton's recorded timeline of the package. The diff finds the change from Alive to Possessed and the version change. The gate sends the change of state to the Judge. The stored Brief gives one alarm and cites that recorded reason and time.
 
-The screen then shows what the history recorded next. npm removed 1.14.1 at about 03:29 UTC, and a fresh install got 1.14.0 again. A machine that installed 1.14.1 in those hours should still be treated as compromised.
+The screen then shows what the history recorded next. The recorded timeline shows 1.14.0, Alive, again from 03:29 UTC on 31 March. Source: the npm registry entry for axios, read at that time.
+
+The replay file lists these sources:
+
+- Trend Micro: axios npm package compromised, https://www.trendmicro.com/en_us/research/26/c/axios-npm-package-compromised.html
+- CSA Singapore advisory AD-2026-002, https://www.csa.gov.sg/alerts-and-advisories/advisories/ad-2026-002/
+- npm docs: trusted publishers, https://docs.npmjs.com/trusted-publishers
+- npm registry: axios, https://registry.npmjs.org/axios
 
 ## How a replay runs
 
